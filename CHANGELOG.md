@@ -5,6 +5,30 @@ Dates are commit dates. Every entry since 1.2.1 was itself reviewed with
 `/tri-review` before it shipped; the findings that changed the release are
 noted where they mattered.
 
+## 2.14.0 (2026-11-08)
+
+Gemini quota exhaustion no longer stalls a run.
+
+- **Gemini preflight** in `/tri-review` (and referenced by `/tri-plan`,
+  `/tri-decide`, `/tri-research`, `/tri-strategy`): a one-line probe of the
+  chosen model before any pass. On `RESOURCE_EXHAUSTED` the run moves, for
+  its whole length and without asking, to the newest previous-generation
+  Gemini at high effort, labelled `quota fallback` with the reset time.
+  Previously the fallback needed the user's permission, so a run either
+  stopped or burnt a pass and its one retry on the 429 first.
+- **Fall back a generation, not an effort tier.** Verified 2026-11-08: the
+  three Argon tiers reported one reset clock, so they share a quota.
+- Users who want the old ask-first behaviour say so; the skills then stop
+  and ask, as before. A fallback that is also exhausted always stops.
+- The probe runs only once a run is known to need Gemini (after a non-empty
+  patch, after any `agy mcp` disable step), in the run folder, with a
+  PowerShell form. Every launch command takes the chosen `<gemini-seat>`.
+- The fallback gets the identical input every other leg gets.
+- Reviewed before release with Codex (5 findings) and Gemini on the
+  fallback seat (6 findings), then a Codex confirmation pass (2 more:
+  per-pass model labels in a mixed round, the schema command's seat) and a
+  last one (quote the probe's run-folder path); all 14 accepted.
+
 ## 2.13.0 (2026-11-03)
 
 `/tri-review` gets the parts of the 2.12.0 `/tri-plan` rewrite that fit a

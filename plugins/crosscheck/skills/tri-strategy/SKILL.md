@@ -70,7 +70,17 @@ numerically.
 |---|---|---|
 | **Claude** (evidence pack, one lens, crux resolution, the memo) | the newest available release of a top-tier Claude family (2026-09: Fable 5.1 or Opus 5.5) | the session model, check before step 0 |
 | Codex | the CLI's default under config isolation, read the `model:` line Codex prints at startup; `-c model=...` to override | `--ephemeral --ignore-user-config -s read-only`, effort forced to `high` |
-| Gemini | the newest Gemini on the plan (2026-10: `gemini-4-argon-high`, a floor, not a pin) | `--model` on every `agy` call |
+| Gemini | the newest Gemini on the plan (2026-10: `gemini-4-argon-high`, a floor, not a pin); on a quota error, the previous generation | `--model` on every `agy` call |
+
+**Gemini preflight:** it is a model session, so run it only **after** the
+`agy mcp` disable step below, as the first `agy` call: the one-line quota
+probe from /tri-review ("Gemini preflight"), in this run's scratch
+directory; the model it picks is `<gemini-seat>` below. On `RESOURCE_EXHAUSTED`, use
+the newest previous-generation Gemini at high effort for the whole run
+without asking (lower tiers of the same generation share its quota), and
+label the seat `quota fallback` in the output. It gets the identical input
+every other leg gets; a timeout is a failed pass, retried as usual. If the
+user has said not to fall back, or the fallback is out too, stop and ask.
 
 Claude assembles the evidence, argues a lens, resolves the cruxes, and
 writes the memo, more load-bearing than in any sibling skill, which is
@@ -188,7 +198,7 @@ codex exec --ephemeral --ignore-user-config -s read-only -c model_reasoning_effo
 ```
 
 ```bash
-agy --sandbox --model <newest-gemini-on-plan> --print-timeout 12m -p "Read the evidence pack at <PACK_ABS_PATH> with read_file first. <the ask below, its lens filled in, plus the READ line requirement>"
+agy --sandbox --model <gemini-seat> --print-timeout 12m -p "Read the evidence pack at <PACK_ABS_PATH> with read_file first. <the ask below, its lens filled in, plus the READ line requirement>"
 ```
 
 Require the Gemini reply to open with one line, `READ: <the evidence

@@ -41,7 +41,16 @@ that does not exist.
 |---|---|---|
 | **Claude** (proposal, crux resolution, adjudication, the record) | the newest available release of a top-tier Claude family (2026-09: Fable 5.1 or Opus 5.5) | the session model, see below |
 | Codex proposer | the CLI's default under config isolation, read the `model:` line Codex prints at startup; `-c model=...` to override | `--ephemeral --ignore-user-config -s read-only`, effort forced to `high` |
-| Gemini proposer | the newest Gemini on the plan (2026-10: `gemini-4-argon-high`, a floor, not a pin) | `--model` on every `agy` call |
+| Gemini proposer | the newest Gemini on the plan (2026-10: `gemini-4-argon-high`, a floor, not a pin); on a quota error, the previous generation | `--model` on every `agy` call |
+
+**Gemini preflight:** before the first `agy` call, run the one-line quota
+probe from /tri-review ("Gemini preflight") in this run's scratch
+directory; the model it picks is `<gemini-seat>` below. On `RESOURCE_EXHAUSTED`, use
+the newest previous-generation Gemini at high effort for the whole run
+without asking (lower tiers of the same generation share its quota), and
+label the seat `quota fallback` in the output. It gets the identical input
+every other leg gets; a timeout is a failed pass, retried as usual. If the
+user has said not to fall back, or the fallback is out too, stop and ask.
 
 Claude drafts an option, resolves the cruxes, judges the comparison, and
 writes the record, more load-bearing here than in any sibling skill. Check
@@ -125,7 +134,7 @@ codex exec --ephemeral --ignore-user-config -s read-only -c model_reasoning_effo
 ```
 
 ```bash
-agy --sandbox --model <newest-gemini-on-plan> --print-timeout 12m -p "Read the brief at <BRIEF_ABS_PATH> with read_file first. <the ask below, verbatim, plus the READ line requirement>"
+agy --sandbox --model <gemini-seat> --print-timeout 12m -p "Read the brief at <BRIEF_ABS_PATH> with read_file first. <the ask below, verbatim, plus the READ line requirement>"
 ```
 
 Sandbox flags are mandatory (`-s read-only`, `--sandbox`), a proposer has

@@ -21,7 +21,7 @@ finding is real; disagreement tells the user exactly where to look manually.
 |---|---|---|
 | **Claude** (verification + merge; see step 4 re `/code-review`) | the newest available release of a top-tier Claude family (2026-09: Fable 5.1 or Opus 5.5) | the session model, see below |
 | Codex | the CLI's default under config isolation, read the `model:` line Codex prints at startup; `-c model=...` to override | `--ephemeral --ignore-user-config -s read-only`, effort forced to `high` |
-| Gemini | the newest Gemini on the plan (2026-10: `gemini-4-argon-high`, a floor, not a pin) | `--model` on every `agy` call |
+| Gemini | the newest Gemini on the plan (2026-10: `gemini-4-argon-high`, a floor, not a pin); on a quota error, the previous generation (see Gemini preflight) | `--model` on every `agy` call |
 
 The other two legs get their model set on the command line, Gemini by
 `--model`, Codex by the CLI default under config isolation or an explicit
@@ -53,6 +53,45 @@ also confirm with `/status`).
 - Pin any subagent this skill spawns to the same tier explicitly: passing
   `subagent_type` (Agent tool) or `agentType` (Workflow scripts) without
   `model` inherits that agent definition's own model.
+
+## Gemini preflight: pick the seat before any pass runs
+
+Gemini plan quotas run out, sometimes for days. Probe once, **after step 2
+has written a non-empty patch and before step 3 starts any leg** (no quota
+is spent on a review that stops early), from inside the run folder:
+
+```bash
+cd "<run folder>" && agy --sandbox --model <newest-gemini-on-plan> --print-timeout 90s -p "Reply with exactly: OK" 2>&1 | tail -3
+```
+
+PowerShell: `if (Set-Location -LiteralPath "<run folder>" -PassThru -ErrorAction SilentlyContinue) { agy --sandbox --model <newest-gemini-on-plan> --print-timeout 90s -p "Reply with exactly: OK" 2>&1 | Select-Object -Last 3 }` (the probe runs only if the directory change worked)
+
+- `OK` → that model is the Gemini seat (`<gemini-seat>` in every command
+  below) for the run.
+- `RESOURCE_EXHAUSTED` / "Individual quota reached ... Resets in <time>" →
+  **fall back without asking**: probe the newest model of the *previous*
+  Gemini generation at high effort (copy it from `agy models`; as of
+  2026-11, `gemini-3.8-flash-high` behind `gemini-4-argon-high`) and use it
+  for the **whole run**. Lower effort tiers of the same generation are not
+  a fallback: they share its quota (verified 2026-11-08, the three Argon
+  tiers reported one reset clock). Starting on the fallback up front costs
+  nothing; finding the 429 mid-run burns a pass and its one retry.
+- The fallback is usually below the dated floor: label the report
+  `gemini seat: <model>, quota fallback, <default> resets in <time>`.
+- The fallback gets the same patch and prompt as the default would: never
+  narrow one leg's input. It is slower on broad reads (an older Flash-class
+  model once timed out with no output on a whole-document review), so the
+  prompt's "do NOT explore beyond the diff" limit matters more; a timeout is
+  a failed leg like any other.
+- If the user has said not to fall back, or the fallback is exhausted too,
+  stop and ask, with the reset time(s): wait, or run the dual-model sibling
+  under its own name.
+- Anything else (auth error, timeout, no output) is not a quota signal:
+  handle it as the Gemini-leg notes say (an auth error goes to the user),
+  and do not fall back on it.
+
+Use the chosen model, by its literal name, in every `agy` call of the run
+(shell variables do not survive between agent Bash calls).
 
 ## Cross-platform: the snippets below are bash/zsh
 
@@ -173,7 +212,8 @@ merge logic) is identical on every platform.
    new state; do not merge findings across versions.
 
 
-3. **Start Codex and Gemini in the background, in parallel** (each takes
+3. **Run the Gemini preflight** (above) if it has not run yet, then
+   **start Codex and Gemini in the background, in parallel** (each takes
    several minutes). Two separate Bash calls with `run_in_background: true`:
 
    ```bash
@@ -187,7 +227,7 @@ merge logic) is identical on every platform.
    forever at 0% CPU (see Notes: Codex leg).
 
    ```bash
-   agy --sandbox --model <newest-gemini-on-plan> --print-timeout 8m -p "You are a senior code reviewer. Read the file <PATCH_PATH> with read_file, it is a git diff. Review it for real bugs only (correctness, security, data loss), not style. You MAY read_file the repo files named in the diff headers for surrounding context, but do NOT search or explore beyond them and do NOT run commands. Begin your reply with one line: INSPECTED: <number of files in the diff> | <the first diff --git header line, verbatim>. If you could not read the file, output FILE-NOT-READ instead of a review. Then output findings as one line each: file:line | BLOCKER or SHOULD or NIT | issue | why it breaks. If none, output CLEAN on the line after the INSPECTED preamble. If a point can only be settled by the user or a resource owner (a policy, whether a credential may be used, a retention term, a product choice), also mark it OWNER-DECISION and say what must be decided." > <run folder>/gemini.out 2>&1
+   agy --sandbox --model <gemini-seat> --print-timeout 8m -p "You are a senior code reviewer. Read the file <PATCH_PATH> with read_file, it is a git diff. Review it for real bugs only (correctness, security, data loss), not style. You MAY read_file the repo files named in the diff headers for surrounding context, but do NOT search or explore beyond them and do NOT run commands. Begin your reply with one line: INSPECTED: <number of files in the diff> | <the first diff --git header line, verbatim>. If you could not read the file, output FILE-NOT-READ instead of a review. Then output findings as one line each: file:line | BLOCKER or SHOULD or NIT | issue | why it breaks. If none, output CLEAN on the line after the INSPECTED preamble. If a point can only be settled by the user or a resource owner (a policy, whether a credential may be used, a retention term, a product choice), also mark it OWNER-DECISION and say what must be decided." > <run folder>/gemini.out 2>&1
    ```
 
    Always pass `-s read-only` (Codex) and `--sandbox` (Gemini), a reviewer
@@ -218,9 +258,11 @@ merge logic) is identical on every platform.
    counts as failed: Codex has no timeout of its own. A failed leg gets
    **one retry**, which replaces it and is not an extra leg. If Gemini's
    failure is a quota error (`RESOURCE_EXHAUSTED`, "Resets in <time>"),
-   the retry may use the plan's previous Gemini model only if the user has
-   allowed that fallback for this run or as a standing rule; otherwise
-   stop and ask, with the reset time. A leg still missing after its retry
+   the retry runs without asking on the fallback the preflight describes
+   (the newest previous-generation Gemini at high effort, probed first), and
+   that model stays the Gemini seat for the rest of the run. Only if the
+   user has said not to fall back, or the fallback is exhausted too, stop
+   and ask, with the reset time. A leg still missing after its retry
    is reported as missing, with the reason, and the report is labelled
    **/dual-review** (Claude plus the leg that ran), never as a triple
    review. If both external legs are missing, it is a Claude-only review:
@@ -401,7 +443,7 @@ merge logic) is identical on every platform.
    - Codex: `codex exec --ephemeral --ignore-user-config -s read-only
      -c model_reasoning_effort="high" "<prompt>" < /dev/null` (the
      prompt as an argument, stdin closed as in step 3).
-   - Gemini: `agy --sandbox --model <model> -p "..."` (include the
+   - Gemini: `agy --sandbox --model <gemini-seat> -p "..."` (include the
      refutation inline; reference the patch file again).
    Require the reply to open by quoting the disputed finding's file:line
    verbatim, a bare CONCEDE with no quote is a failed run, not a
@@ -469,7 +511,7 @@ merge logic) is identical on every platform.
   `file:line | grade | issue | why` strings). Pick one path per run, not both:
 
   ```bash
-  agy --sandbox --model <model> --print-timeout 8m --output-format json \
+  agy --sandbox --model <gemini-seat> --print-timeout 8m --output-format json \
     --json-schema "<this skill's base directory>/receipt.schema.json" -p "<the step 3 prompt, with its last two sentences replaced by: Fill the schema, inspected_files = number of files in the diff, first_header = the first diff --git line verbatim, verdict = CLEAN or FINDINGS (FILE-NOT-READ if you could not open the file), findings = one string per defect as file:line | BLOCKER or SHOULD or NIT | issue | why it breaks>"
   ```
 
@@ -511,7 +553,8 @@ merge logic) is identical on every platform.
   Run `agy models` and copy a name from the list rather than guessing one:
   new generations and new family names appear silently (as of 2026-10 the
   plan lists Gemini 4 Argon and 3.8 Flash, and 3.6 Flash and 3.1 Pro are
-  gone), so an invented name just fails.
+  gone), so an invented name just fails. On a quota error, see "Gemini
+  preflight" above: fall back a generation, not an effort tier.
 - Auth error / "Please sign in" → tell the user to run `agy` in their own
   terminal and complete the Google login; do not attempt to re-auth headless
   (it requires an interactive OAuth code paste).

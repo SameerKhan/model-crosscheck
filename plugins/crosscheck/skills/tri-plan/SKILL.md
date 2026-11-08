@@ -31,7 +31,7 @@ on the same version in round 10 (step 4, complete rounds).
 |---|---|---|
 | **Claude** (plan draft, adjudication, implementation) | the newest available release of a top-tier Claude family (2026-09: Fable 5.1 or Opus 5.5) | the session model, see below |
 | Codex critic | the CLI's default under config isolation, read the `model:` line Codex prints at startup; `-c model=...` to override | `--ephemeral --ignore-user-config -s read-only`, effort forced to `high` |
-| Gemini critic | the newest Gemini on the plan (2026-10: `gemini-4-argon-high`, a floor, not a pin) | `--model` on every `agy` call |
+| Gemini critic | the newest Gemini on the plan (2026-10: `gemini-4-argon-high`, a floor, not a pin); on a quota error, the previous generation (see /tri-review's Gemini preflight) | `--model` on every `agy` call |
 
 Both critics get their model set on the command line, Gemini by `--model`,
 Codex by the CLI default under config isolation or an explicit `-c model=`,
@@ -63,6 +63,15 @@ also confirm with `/status`).
 - Pin any subagent this skill spawns to the same tier explicitly: passing
   `subagent_type` (Agent tool) or `agentType` (Workflow scripts) without
   `model` inherits that agent definition's own model.
+
+**Gemini preflight:** before round 1's first Gemini pass (round 0 is Codex
+only), run the one-line quota probe from /tri-review ("Gemini preflight")
+in the run folder; the model it picks is `<gemini-seat>` below. On `RESOURCE_EXHAUSTED`, use
+the newest previous-generation Gemini at high effort for the whole run
+without asking (lower tiers of the same generation share its quota), and
+label the seat `quota fallback` in the output. It gets the identical input
+every other leg gets; a timeout is a failed pass, retried as usual. If the
+user has said not to fall back, or the fallback is out too, stop and ask.
 
 ## Cross-platform: the snippets below are bash/zsh
 
@@ -215,7 +224,7 @@ identical on every platform.
    ```bash
    umask 077
    OUT=$(mktemp "$RUN/a<K>-gemini-<lens>.XXXXXX")
-   cd "$REPO" && agy --sandbox --model <newest-gemini-on-plan> --print-timeout 25m -p "$(cat "$RUN/a<K>-prompt-gemini-<lens>.md")" > "$OUT" 2> "$OUT.log"
+   cd "$REPO" && agy --sandbox --model <gemini-seat> --print-timeout 25m -p "$(cat "$RUN/a<K>-prompt-gemini-<lens>.md")" > "$OUT" 2> "$OUT.log"
    ```
 
    Pass `-s read-only` (Codex) and `--sandbox` (Gemini) explicitly, a
@@ -448,10 +457,16 @@ identical on every platform.
      same snapshot** (step 2). A failed pass is retried once in the same
      round; a retry replaces the failed pass and is not an extra critic
      leg. If Gemini's failure is a quota error (`RESOURCE_EXHAUSTED`,
-     "Individual quota reached ... Resets in <time>"), the retry may use
-     the plan's previous Gemini model **only if the user has allowed that
-     fallback** for this run or as a standing rule; otherwise stop and ask
-     them, with the reset time. A round that still lacks a pass is
+     "Individual quota reached ... Resets in <time>"), the retry runs on
+     the previous-generation fallback (probed first, as the preflight
+     describes) **without asking**, and that model
+     stays the Gemini seat for every later round. A valid pass already
+     returned by the default model in the same round is kept, not re-run;
+     the round status then names the model of **each** Gemini pass
+     (`Lens A: <default>, Lens B: <fallback>, quota fallback`), never one
+     model for the round. Only if the user has said
+     not to fall back, or the fallback is exhausted too, stop and ask them,
+     with the reset time. A round that still lacks a pass is
      **incomplete**: it does not count toward the cap or toward sign-off,
      and its status says which pass is missing and why. After an
      incomplete round, stop and ask the user: run the whole round again
@@ -564,8 +579,9 @@ faked a liveness check, only surfaced when the code was actually run.
   checking a plan's claims against real code takes more reading than
   reviewing a patch file.
 - **Gemini quota is usually the scarce resource.** A full round is two
-  Gemini calls; plan for at most about six per plan. A quota reset days
-  away is the user's call (wait, allow the fallback, or /dual-plan),
+  Gemini calls; plan for at most about six per plan. The preflight moves
+  the run to the previous-generation fallback before any pass is burnt;
+  only when that is out too is it the user's call (wait, or /dual-plan),
   raised the moment it appears.
 - If one critic CLI is unavailable (not installed / auth broken), say so
   and offer to fall back to /dual-plan rather than silently running with

@@ -70,7 +70,17 @@ failure point across these skills, and this is the skill that reviews it.
 |---|---|---|
 | **Claude** (ledger, resolution, output) | the newest available release of a top-tier Claude family (2026-09: Fable 5.1 or Opus 5.5) | the session model, check before step 0 |
 | Codex | the CLI's default under config isolation, read the `model:` line Codex prints at startup; `-c model=...` to override | `--ephemeral --ignore-user-config -s read-only`, effort forced `high`, **web search enabled** |
-| Gemini | the newest Gemini on the plan (2026-10: `gemini-4-argon-high`, a floor, not a pin) | `--model` on every `agy` call; **web fetch needs per-domain allow rules**, see below |
+| Gemini | the newest Gemini on the plan (2026-10: `gemini-4-argon-high`, a floor, not a pin); on a quota error, the previous generation | `--model` on every `agy` call; **web fetch needs per-domain allow rules**, see below |
+
+**Gemini preflight:** it is a model session, so run it only **after** the
+`agy mcp` disable step below, as the first `agy` call: the one-line quota
+probe from /tri-review ("Gemini preflight"), in this run's scratch
+directory; the model it picks is `<gemini-seat>` below. On `RESOURCE_EXHAUSTED`, use
+the newest previous-generation Gemini at high effort for the whole run
+without asking (lower tiers of the same generation share its quota), and
+label the seat `quota fallback` in the output. It gets the identical input
+every other leg gets; a timeout is a failed pass, retried as usual. If the
+user has said not to fall back, or the fallback is out too, stop and ask.
 
 **Verified against codex-cli 0.146, do not re-derive:** `--search` is
 **not** a valid flag on `codex exec`, it exists on the interactive TUI
@@ -214,7 +224,7 @@ codex exec --ephemeral --ignore-user-config --skip-git-repo-check -C "$WORK/code
 ```
 
 ```bash
-agy --sandbox --model <newest-gemini-on-plan> --print-timeout 12m -p "Read $WORK/gemini/audit-gemini.md with read_file and follow the brief in it. Fetch pages with read_url_content only. Do not run commands."
+agy --sandbox --model <gemini-seat> --print-timeout 12m -p "Read $WORK/gemini/audit-gemini.md with read_file and follow the brief in it. Fetch pages with read_url_content only. Do not run commands."
 ```
 
 `-C` points Codex at an empty scratch directory (its audit arrives on
