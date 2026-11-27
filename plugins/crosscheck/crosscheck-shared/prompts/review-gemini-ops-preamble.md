@@ -1,0 +1,2 @@
+Read the file <FILL: absolute patch path> with read_file; it is the git diff the task below refers to (wherever the task says the diff follows below, it means that file). You MAY read_file the repo files named in the diff headers for context, but do NOT search or explore beyond them and do NOT run commands. Begin your reply with one line: INSPECTED: <number of files in the diff> | <the first diff --git header line, verbatim, or for a patch with no diff --git line the first +++ line>. If you could not read the file, output FILE-NOT-READ instead of a review.
+

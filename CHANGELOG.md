@@ -5,6 +5,67 @@ Dates are commit dates. Every entry since 1.2.1 was itself reviewed with
 `/tri-review` before it shipped; the findings that changed the release are
 noted where they mattered.
 
+## 2.16.0 (2026-11-27)
+
+Shared plumbing, one set of prompt templates, and the fixes from a
+whole-set review and its dual review.
+
+- **`plugins/crosscheck/crosscheck-shared/`** holds what every skill repeated:
+  `gate.md` (the Claude, Codex and Gemini seats and the session check),
+  `run.md` (run folder, literal paths, background legs and the 30-minute
+  stop by this run's own process, pinning, secret scan, cleanup, paused
+  runs, the run log, one PowerShell table), `codex.md`, `gemini.md`,
+  `egress.md` (what may leave the machine; which standing-risks lists
+  count), `tiers.md` (which gate fits which change), `WHY.md`,
+  `secret-patterns.txt` and `prompts/` (templates Claude fills; a launch
+  is refused while any `<FILL:` remains). Each skill's mandatory first step
+  reads them at `<its base directory>/../../crosscheck-shared/`. **Plain-copy installs
+  must copy `crosscheck-shared/` too** (README, Install).
+- Dual and tri skills keep their own steps; where two siblings still
+  differ, the stricter rule wins and the difference is reported. The old
+  "the tri rule is current" line is gone.
+- **Secret scan** of every outgoing file before any leg starts, printing
+  only file, line and pattern number, never the value.
+- **Receipts required** from every Gemini pass (a citation is no longer a
+  substitute); rebuttals open with a `REBUTTAL:` receipt and every
+  finding is answered under its own quoted file:line; a rebuttal is a
+  full pass with an output file, a log, the 30-minute stop and one retry.
+- **Codex probe** once per run, reading the startup `model:` line.
+- **Plan skills:** one definition of a ruling round (a full-plan round,
+  the single exception to the 3-round cap, never reopening closed points;
+  no approval with a ruling the critics have not seen); deterministic
+  output names; the closing review gets the approved plan and runs a
+  plan-trace pass; the co-coder run has its own validity rule.
+- **Review skills:** every external pass launches together in step 3;
+  every repo-bound external launch (codex, agy, the patch command) starts
+  with `cd` to the repo, step-0 git calls run directly or with `git -C`, and
+  no-repo legs run from the run folder; the blind
+  Claude leg is written by the main loop or pinned subagents, with
+  `/code-review` only as an extra finder; the project's narrow checks run
+  on the Claude leg under the existing guard; a ready-to-paste
+  waived-findings block; standing-risks blocks reach rebuttals too.
+- **Decision skills:** a run folder, output files, validity, receipts,
+  timeouts and cleanup like the others; the credential-store ban in every
+  prompt; premise verification before the brief; "medium stakes" defined;
+  /tri-research re-fetches every row an auditor did not confirm (a
+  `CORRECTED` value is adopted only after Claude reads it on the page),
+  and its ledger is an input to a strategy pack, not the whole pack.
+- **Gemini permissions:** the skills no longer edit the `agy` settings
+  file; on a permission failure they name the `read_url` rules for the
+  user to add.
+- **Paused plan runs** copy only the plan, ledger and a state line to a
+  private directory the user names, deleted when the run ends.
+- `scripts/check.sh` gains the crosscheck rules (quoting, Codex and agy
+  flags, fences, stale strings, referenced shared files and templates)
+  and a rule that published text carries no personal paths, names or
+  pinned private model ids.
+
+- Reviewed before release with Codex: a literal walkthrough of the
+  restructured set (15 findings, 14 accepted, 1 rejected as personal-only),
+  a confirmation (2 more), a public-release review (6), and a final
+  confirmation (3 more); all fixed. Gemini was out of quota for the whole
+  release, so it is not tri-reviewed; a Gemini pass is due after the reset.
+
 ## 2.15.1 (2026-11-27)
 
 Leak and shell-safety fixes from a whole-set review of the seven skills.

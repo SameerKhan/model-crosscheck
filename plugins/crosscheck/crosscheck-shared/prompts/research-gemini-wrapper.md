@@ -1,0 +1,1 @@
+Read <FILL: absolute path of gemini/audit-gemini.md in the run folder> with read_file and follow the brief in it. Fetch pages with read_url_content only. Do not run commands. Never open credential stores (`~/.claude.json`, `~/.codex/`, `~/.gemini/`, `~/.aws/`, `~/.ssh/`, `.env*`, keychains).

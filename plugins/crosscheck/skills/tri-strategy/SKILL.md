@@ -1,14 +1,14 @@
 ---
 name: tri-strategy
-description: Decide a business or strategy question with Claude, OpenAI Codex, and Google Gemini arguing from three deliberately different lenses: unit economics, competitive positioning, and execution capacity, over the same evidence pack. Produces a strategy memo with what each option bets on, the cruxes resolved against real data, and a revisit trigger. Use when the user says "tri strategy", "strategy decision", "strategy with all three", or faces a hard-to-reverse business decision (pricing, packaging, market focus, build-vs-buy, hiring shape, GTM motion).
+description: Decide a business or strategy question with Claude, OpenAI Codex, and Google Gemini arguing from three deliberately different lenses: unit economics, competitive positioning, and execution capacity, over the same evidence pack. Produces a strategy memo with what each option bets on, cruxes resolved against real data, and a revisit trigger. Use when the user says "tri strategy", "strategy decision", "strategy with all three", or faces a hard-to-reverse business decision (pricing, packaging, market focus, build-vs-buy, hiring shape, GTM motion).
 ---
 
 # Tri strategy (Claude + Codex + Gemini, three lenses)
 
-The business sibling of /tri-decide. Same adversarial machinery, three
-changes that matter, the models argue from **assigned lenses** rather than
-as generalists, they reason over an **evidence pack you assemble** rather
-than a codebase they can read, and **no number may be invented**.
+Business sibling of /tri-decide. Same machinery, three changes: the models
+argue from **assigned lenses**, not as generalists; they reason over an
+**evidence pack Claude assembles** (they cannot see your business
+systems); and **no number may be invented**.
 
 > **Sibling skills.** `/dual-review`, `/tri-review` and the rest name the
 > other skills in this set. Installed as the plugin, invoke them as
@@ -18,314 +18,266 @@ than a codebase they can read, and **no number may be invented**.
 
 ## Read this before running it
 
-**The other two models cannot see your business.** In /tri-review and
-/tri-decide, Codex and Gemini earn their seat by reading the actual code,
-they check claims against ground truth. Here, **by default**, they have no
-access to your billing system, your product analytics, your support inbox,
-or your customers. Left to themselves they reason from generic priors, and those
-priors skew hard toward US venture-backed SaaS: grow-at-all-costs, move
-upmarket, land-and-expand. For a bootstrapped team, a price-sensitive
-market, or a non-US cost base, that advice arrives confidently and is
-frequently wrong.
+**Neither external leg can see the business.** Every Codex call passes
+`--ignore-user-config`, so MCP servers wired in the user's Codex config
+(billing, databases) never load, and the Gemini leg runs after the MCP
+step in gemini.md ("MCP servers": disable exactly the enabled ones, re-enable
+them at cleanup). An external leg holding production data tools next to
+fetched pages and customer quotes is an exfiltration path. Both legs run
+from empty directories and know only the pack, so the pack carries every
+number they may use. It is not a read boundary: both sandboxes block
+writes, not reads of local files, so keep business exports out of the repo
+tree too. If the user declines the MCP step, do not claim the legs see
+only the pack. Their priors skew hard to US venture-backed SaaS (grow at
+all costs, move upmarket, land and expand), which is frequently wrong for
+a bootstrapped team, a price-sensitive market or a non-US cost base. The
+pack's own dated numbers describe the game this business is actually in.
 
-Two consequences, both load-bearing:
+So: **the evidence pack does the work**, and the value here is mostly
+structure (forcing what-it-bets-on, the crux, the revisit trigger) and
+only partly independent perspective. Say that honestly in the memo; never
+present model consensus as evidence.
 
-1. **The evidence pack does the work** (step 1). Without real numbers in
-   the brief, this skill produces three consultants riffing. With them, it
-   produces three genuinely different readings of your actual situation.
-2. **Value shifts from verification to structure.** In a code review, most
-   of the value is independent checking. Here most of it is the forcing
-   function: stating what each option bets on, finding the crux, refusing
-   to deliberate over reversible choices, writing down a revisit trigger.
-   Be honest with the user about that, do not present model consensus as
-   though it were evidence.
+**Agreement is not signal**: three models on overlapping corpora converge
+on the same strategy-blog consensus. Convergence = unexamined default,
+challenge it. Divergence = the product. No numeric scoring (manufactured
+precision).
 
-**That default is enforced, not assumed.** The step 2 commands run Codex
-config-isolated (`--ephemeral --ignore-user-config`), so a
-`~/.codex/config.toml` that wires billing or database MCP servers stays out
-of the run. The Gemini side has no such flag, `--sandbox` restricts the
-terminal, not MCP tools, so run `agy mcp list` first: if it shows an
-enabled server, `agy mcp disable` exactly the enabled ones for the run
-and `agy mcp enable` exactly those afterwards, success or failure (the
-disable persists across sessions; servers already disabled stay that
-way), or do not make the
-pack-only claim. Only then is the pack the only business data the legs are
-handed. It is not a read boundary: both sandboxes block writes, not reads
-of local files, so keep business exports out of the repo tree too. If a
-first-party number needs a second
-model's re-derivation, that is /tri-research's job under its confidentiality
-rules, not a licence to hand a lens leg production access mid-argument,
-because a web-enabled model holding production data is an exfiltration
-path.
+## Before step 0: read the shared files
 
-**Agreement is not signal**, even more so than in /tri-decide. Three
-models trained on overlapping corpora will converge on the same strategy-
-blog consensus. Treat convergence as an unexamined default and challenge
-it explicitly; treat divergence as the product. Never score options
-numerically.
+Claude Code loads only this SKILL.md. Resolve `<shared dir>`: the absolute
+path of `<this skill's base directory>/../../crosscheck-shared` (Claude Code states a
+skill's base directory when it loads it). Write that absolute path in every
+command: commands run from the target repo, where a relative path would
+resolve against the repo. If the folder is missing, stop and say the
+install is incomplete (README, "Install").
 
-## Model per leg: pin all three
+Before step 0 (and before step 1), Read each of these files in full;
+their rules are part of this skill:
 
-| Leg | Model | Where it's set |
-|---|---|---|
-| **Claude** (evidence pack, one lens, crux resolution, the memo) | the newest available release of a top-tier Claude family (2026-09: Fable 5.1 or Opus 5.5) | the session model, check before step 0 |
-| Codex | the CLI's default under config isolation, read the `model:` line Codex prints at startup; `-c model=...` to override | `--ephemeral --ignore-user-config -s read-only`, effort forced to `high` |
-| Gemini | the newest Gemini on the plan (2026-10: `gemini-4-argon-high`, a floor, not a pin); on a quota error, the previous generation | `--model` on every `agy` call |
+- `<this skill's base directory>/../../crosscheck-shared/gate.md`
+- `<this skill's base directory>/../../crosscheck-shared/run.md`
+- `<this skill's base directory>/../../crosscheck-shared/codex.md`
+- `<this skill's base directory>/../../crosscheck-shared/gemini.md`
+- `<this skill's base directory>/../../crosscheck-shared/egress.md`
 
-**Gemini preflight:** it is a model session, so run it only **after** the
-`agy mcp` disable step below, as the first `agy` call: the one-line quota
-probe from /tri-review ("Gemini preflight"), in this run's scratch
-directory; the model it picks is `<gemini-seat>` below. On `RESOURCE_EXHAUSTED`, use
-the newest previous-generation Gemini at high effort for the whole run
-without asking (lower tiers of the same generation share its quota), and
-label the seat `quota fallback` in the output. It gets the identical input
-every other leg gets; a timeout is a failed pass, retried as usual. If the
-user has said not to fall back, or the fallback is out too, stop and ask.
+Prompt templates, in `<shared dir>/prompts/`
+(filled per egress.md, "Prompt templates"): `probe.md`,
+`gemini-read-preamble.md`, `strategy-lens.md`, `strategy-crossexam.md`.
 
-Claude assembles the evidence, argues a lens, resolves the cruxes, and
-writes the memo, more load-bearing than in any sibling skill, which is
-also why the conflict of interest below must be stated out loud. If the
-session is not on the newest release available to you of a top-tier
-Claude family (Fable/Opus-class; as of 2026-09, Fable 5.1 or Opus 5.5; the
-names date, the rule does not; a `[1m]` suffix is the same model), say so
-and ask the user to switch before step 0. Stop only for a fast/cheap tier
-(Haiku/Sonnet-class) or a top-tier release whose family has a newer one
-available (as of 2026-09, Fable 5 or Opus 5); if you genuinely can't
-classify the session model, name it and ask. Pin any subagent this skill
-spawns to the same tier explicitly (`model`, not just `subagent_type`).
+## Step 0: the gate, then the "don't use me" gate
 
-## Cross-platform
+Run the gate check (gate.md). Then classify against the three-gates bar
+and say the class out loud:
 
-Snippets below are bash/zsh. On PowerShell: `Get-Content brief.md | codex
-exec ... -` (PowerShell reserves `<`), and `(New-TemporaryFile).FullName`
-for `mktemp`. All flags and rules are otherwise identical.
+- **Reversible or cheap** (a pricing test on new signups only, a
+  campaign, a landing page, an email subject test): **stop.** Run it, read
+  the result: an experiment answers in two weeks what deliberation cannot.
+- **Hard to reverse** (repricing the existing base, a public commitment,
+  sunsetting a module, a platform dependency, anything touching customer
+  trust, contracts or a platform's API terms): proceed.
+- **Medium stakes** (reversible within a quarter at a known cost, but
+  touching revenue, existing customers' plans, or more than one team's
+  work): proceed, and step 4 may be skipped (Notes).
+- **Premise unverified** (it rests on an unchecked belief about what
+  customers want or what a competitor charges): step 0b first.
 
-## Step 0: the "don't use me" gate
+Plus two questions code decisions don't have: **months to unwind** (not
+"is it reversible": everything is, at a price) and **who bears the cost if
+wrong**: the user, customers, or the team. Both go in the memo.
 
-Classify the decision first, and say the class out loud:
+## Step 0b: verify the premise, before the pack or any vendor call
 
-- **Reversible and cheap**: a pricing experiment on new signups, a
-  landing-page test, a campaign, a reversible hire: **stop and say so.**
-  Recommend running it and reading the result. Deliberation is the
-  expensive way to learn something an experiment answers in two weeks.
-- **Hard to reverse**: repricing an existing base, a public commitment,
-  a platform or partner dependency, sunsetting a product, anything that
-  touches customer trust or contracts, anything that takes a quarter of
-  engineering to unwind: proceed.
-- **Premise unverified**: the decision rests on an unchecked belief about
-  what customers want, what a competitor charges, or what a platform's
-  terms permit: **go verify it first** (step 3's method), then
-  re-classify. A large fraction of strategy questions dissolve here.
-
-Two extra questions for business decisions that do not arise in code:
-**how long would it take to unwind, in months** (not "is it reversible",
-almost everything is, at a price), and **who bears the cost if this is
-wrong**, the user, their customers, or their team. Put both in the memo.
+Check the unchecked belief with the live tools: billing data for what
+segments pay, the product database for actual usage, a live fetch of a
+competitor's pricing page, support transcripts for whether customers ever
+asked. In-app ≠ API applies
+to competitors' feature claims too. Then re-classify. Nothing has gone to
+a vendor yet.
 
 ## Step 1: assemble the evidence pack (this is the skill)
 
-The brief is not a question, it is a **question plus the facts**. Pull real
-data before writing it, using whatever tools are available, billing and
-revenue systems, the product database, analytics, support transcripts,
-competitor pricing pages fetched live. Then write ONE file
-(`PACK=$(mktemp)`) containing:
+Create the run folder (run.md, skill name `tri-strategy`) and two empty
+leg directories, so neither external leg runs inside a repo:
 
-- **The decision**: as a scoped question with a time horizon.
-- **The numbers, inline and dated.** Revenue and its composition, the
-  relevant cohort or segment splits, churn, ARPA, unit costs, runway,
-  team size and who is actually free to work on this. Every figure gets a
-  source label. Do not paste a dashboard link, the other two models
-  cannot open it.
-- **Verbatim customer evidence** where relevant, real quotes from support
-  or sales, not summarized sentiment.
-- **Hard constraints**: cash, headcount, what the user refuses to do, what
-  was already tried and why it failed.
-- **What "this worked" looks like** at a named date, in a number.
+```bash
+umask 077 && mkdir -p "<run folder>/codex-cwd" "<run folder>/gemini"
+```
 
-**Minimize before it leaves the machine.** The pack goes to two outside
-vendors. Use aggregates, not customer-level rows; strip names, emails,
-company names and IDs from quoted customer text; never include secrets or
-credentials. If an argument needs a customer-level fact, state it as an
-anonymized aggregate.
+Pull real data FIRST, then write ONE file, `<run folder>/pack.md`.
+Sources:
+
+- **Billing and revenue**: MRR, ARPA, churn and retention by segment,
+  cohorts, plan mix. A segment split is usually the load-bearing cut.
+- **Product database**: actual usage and feature adoption, account counts,
+  who is really on what plan.
+- **Analytics and search data**: acquisition shape, page performance,
+  search position where the decision is marketing-side.
+- **Support and sales transcripts**: verbatim customer quotes.
+- **Existing reports**: if a warehouse rollup already answers part of it,
+  use it rather than re-deriving.
+- **Competitor pricing pages**, fetched live, never recalled.
+
+The pack's first line is `# <title> (pack, nonce <8 hex characters>)`,
+the nonce from `openssl rand -hex 4`. It holds: the decision as a scoped
+question with a horizon; **every number inline, dated and
+source-labelled** (no dashboard links: the other legs can't open them);
+verbatim customer quotes, not summarized sentiment; hard constraints
+(cash, who is actually free, what the user refuses to do, what was tried and
+failed); and what "worked" looks like at a named date, as a number. It
+also states the **information asymmetry**: Claude assembled it and holds
+the live tools; the other two know only this file.
+
+**Minimize before it leaves the machine** (egress.md): aggregates, not
+customer-level rows; strip names, emails, company names and IDs from
+quoted customer text; no secrets or credentials; a customer-level fact an
+argument needs becomes an anonymized aggregate. Record the pack's sha256
+and secret-scan it (run.md).
 
 **If the public numbers are load-bearing, run /tri-research on them
-first** (`../tri-research/SKILL.md`); it is the only skill here that checks
-facts. It deliberately leaves first-party rows (billing, database,
-support) Claude-only and marks them `UNVERIFIED`, so it cannot catch a
-wrong internal number: re-derive those yourself by a second query path. Without it, a wrong figure in
-the pack propagates through both critiques untouched (they are forbidden
-from inventing numbers, so they faithfully reason from yours) and lands in
-the memo.
-
-Then state the **information asymmetry** plainly in the brief: Claude
-assembled this pack and holds the live tools; the other two legs know only
-what is in this file. That is a limitation of their input, not a licence
-to discount them, but it belongs on the record.
+first.** It is the only skill in the set that checks facts, but it
+deliberately leaves first-party rows (billing, database, support) to
+Claude alone and marks them `UNVERIFIED`, so it cannot catch a wrong
+internal number: re-derive each load-bearing first-party figure yourself
+by a second query path. Without both, a wrong figure propagates through
+both critiques untouched (they are forbidden from inventing numbers, so
+they faithfully reason from yours) and lands in the memo.
 
 ## Step 2: three lenses, in parallel, blind
 
-Assign each leg a **different lens** and give all three the identical
-evidence pack. Distinct lenses beat three generalists here: with no ground
-truth to converge on, redundancy just triples the same prior, while
-diversity surfaces the trade-off actually being made.
+Identical pack to all three, **a different lens each**:
 
 | Lens | Argues from |
 |---|---|
-| **Unit economics** | margin, payback, ARPA, cost to serve, what this does to the P&L in 12 months |
-| **Competitive positioning** | where this leaves the user against named competitors, what it signals to the market, what it forecloses |
-| **Execution capacity** | can this team actually ship and support it, at what opportunity cost, and what breaks if the timeline doubles |
+| **Unit economics** | margin, payback, ARPA, cost to serve, P&L in 12 months |
+| **Competitive positioning** | vs the competitors the pack names, what it signals, what it forecloses |
+| **Execution capacity** | can this team ship and support it, opportunity cost, what breaks if the timeline doubles |
 
-Rotate which model gets which lens across runs, and **record the pairing**
-in the memo. Then respect the consequence: **a lens split is not a model
-split.** If the economics leg and the positioning leg disagree, that is the
-lenses doing their job by construction, never report it as "the models
-disagreed." Genuine model disagreement is only visible *within* a lens or
-in step 4, when each is shown the others' cases.
+Rotate the pairing across runs and **record it**. **A lens split is not a
+model split**: if economics and positioning disagree, that is the lenses
+working by construction. Never write "the models disagreed" for what the
+assignment guaranteed. Real model disagreement shows up only within a
+lens, or in step 4.
 
-Launch the external legs in the background first, then write Claude's own
-lens **without opening their output**, blindness is on Claude to preserve.
-
-Each leg needs the **ask** (the quoted block below, with its lens filled
-in) *and* the pack. `codex exec -` treats stdin as its entire prompt, so
-piping the bare pack sends numbers with no instructions, no lens, and no
-MISSING FACT rule; build the prompt file from both. Gemini reads the pack
-by path, so its `-p` text is the ask itself.
+Fill `strategy-lens.md` once per external leg with its lens
+(`codex.lens.md`, `gemini.lens.md`), then:
 
 ```bash
-ASK=$(mktemp); CODEX_PROMPT=$(mktemp)   # write the ask, lens filled in, into "$ASK"
-cat "$ASK" "$PACK" > "$CODEX_PROMPT"
-codex exec --ephemeral --ignore-user-config -s read-only -c model_reasoning_effort="high" - < "$CODEX_PROMPT"
+cd "<run folder>" && umask 077 && cat codex.lens.md pack.md > codex.prompt.md
 ```
+
+For Gemini, fill `gemini-read-preamble.md` with the pack's absolute path
+into `gemini.head.md`, then:
 
 ```bash
-agy --sandbox --model <gemini-seat> --print-timeout 12m -p "$(cat "<gemini prompt file>")"
+cd "<run folder>" && umask 077 && cat gemini.head.md gemini.lens.md > gemini.prompt.md && { grep -c '<FILL:' gemini.prompt.md codex.prompt.md || true; }
 ```
 
-The Gemini prompt file (another `mktemp`, written like `$ASK`) holds "Read the evidence pack at <PACK_ABS_PATH> with
-read_file first.", the ask below with its lens filled in, and the READ line
-requirement. Never paste prompt text inside double quotes on the command line:
-backticks or `$(...)` in it would run in the shell (PowerShell:
-`-p (Get-Content <file> -Raw)`).
+Both counts must be `0`. Run the Gemini MCP step (gemini.md, "MCP
+servers"), the Codex probe (codex.md) and the Gemini
+preflight (gemini.md), then launch the external legs in the background
+FIRST, each as a Bash call with `run_in_background: true`, noting each
+task id:
 
-Require the Gemini reply to open with one line, `READ: <the evidence
-pack's first line, verbatim>` (or `FILE-NOT-READ`); a lens argument
-without it means the pack was never read (see ../tri-review/SKILL.md,
-Notes, on hollow verdicts), discard it and re-run once. Codex needs no
-receipt: the pack is inlined into its prompt. The ask:
+- Codex: codex.md, "Prompted pass", `<dir>` = `<run folder>/codex-cwd`
+  with `--skip-git-repo-check`, `<name>` = `codex`.
+- Gemini: gemini.md, "The command", `<dir>` = `<run folder>/gemini`,
+  `<name>` = `gemini`, `<timeout>` = 12m (20m on the fallback seat).
 
-> You are arguing the **<LENS>** case. Read the evidence pack and
-> recommend ONE course of action, reasoned from that lens specifically.
-> Then, in the same response: (a) the strongest case AGAINST your own
-> recommendation; (b) what would have to be TRUE for it to be right, the
-> assumptions it bets on, stated so they could be checked; (c) the
-> earliest observable signal that you were wrong.
->
-> **Use only numbers that appear in the evidence pack.** If you need a
-> figure that is not there, a market size, a benchmark rate, a
-> competitor's price, do NOT estimate it. Name it as a MISSING FACT and
-> say how the recommendation changes depending on its value. Inventing a
-> plausible number is the worst thing you can do here.
+Then write Claude's lens case to `<run folder>/claude.md` **without
+opening their output**. Validity per codex.md and gemini.md (Codex's
+`Verdict: ARGUED`; Gemini's `READ:` receipt with the pack's nonce). A
+failed leg gets one retry; still missing → Notes. Check the pack's sha256
+is unchanged.
 
-That last paragraph is not optional. Fabricated benchmarks and
-confidently-recalled market statistics are the single most common failure
-mode of language models on business questions, and unlike a wrong claim
-about code, nothing in this workflow would catch it.
+**Use only numbers in the pack** is non-negotiable: fabricated benchmarks
+are the first LLM failure mode on business questions, and unlike a wrong
+claim about code, nothing else in this workflow catches it.
 
 ## Step 3: cruxes and MISSING FACTS
 
-Collect every MISSING FACT the three legs named, plus the factual
-questions behind each real disagreement. Then **go answer the cheap ones
-with live tools**, query the billing and product data, fetch the
-competitor's own pricing page rather than trusting recall, read the actual
-support transcripts, check the platform's published terms.
+Collect every MISSING FACT plus the factual question behind each real
+disagreement, then **answer the cheap ones with the live tools**:
+billing data for willingness to pay by segment, the product database for
+actual usage, a live fetch for competitor pricing, support transcripts for
+whether customers ever asked.
+Most strategy arguments are factual disagreements in costume; "will
+this segment pay $X" is usually already answerable.
 
-Most strategy arguments are factual disagreements wearing a costume. "Will
-this segment pay more" is usually answerable from data already in hand,
-and answering it collapses the debate faster than any amount of
-deliberation.
-
-Carry the unresolved ones forward as named unknowns with what it would
-take to resolve each. An unresolvable crux is itself a finding: the
-decision genuinely rests on something unknown, and the user should know
-that before committing.
+Unresolved ones carry forward as named unknowns, with what would resolve
+them.
 
 ## Step 4: anonymized cross-examination (one round)
 
-Send each leg the other two cases **stripped of both attribution and lens
-label**, "Case A / B / C", plus the facts resolved in step 3. Models
-defer to named authorities, and telling a model it is reading "the
-economics case" invites it to concede on economics rather than think. **Minimize step-3 facts before they leave the machine**, by the same rule as the pack: aggregates, not customer-level rows; no names, emails, company names or IDs in quoted support text; never secrets.
+For each external leg, write a material file with the Write tool
+(`<run folder>/x-codex.md`, `<run folder>/x-gemini.md`). First line:
+`# <title> cross-examination (nonce <8 hex characters>)`. Then, under
+these headings: THE EVIDENCE PACK (verbatim); YOUR ORIGINAL CASE (that
+leg's own step-2 case: each call is a fresh session); CASE A and CASE B
+(the other two cases, stripped of **both attribution and lens label**:
+labelling a case "the economics one" invites concession instead of
+thought); FACTS VERIFIED SINCE (the step-3 facts, **minimized** by the
+same rule as the pack). Secret-scan both files.
 
-Every CLI call is a fresh session with no memory of step 2, so each prompt
-must also carry the pack and **that leg's own step-2 case labelled YOUR
-ORIGINAL CASE**; without it, "yours" below refers to nothing. Same
-plumbing as step 2.
+```bash
+cd "<run folder>" && umask 077 && cat "<shared dir>/prompts/strategy-crossexam.md" x-codex.md > x-codex.prompt.md
+```
 
-> Here are two alternative cases built on the same evidence, plus facts we
-> verified since. What do they account for that yours did not? Would you
-> change your recommendation, and if so, what specifically changed your
-> mind? If not, name the one assumption on which you and the alternative
-> genuinely differ.
-
-Claude does the same. **One round, then stop.** There is no verdict to
-converge toward.
+For Gemini, fill `gemini-read-preamble.md` with the path of `x-gemini.md`
+into `x-gemini.head.md`, then
+`cd "<run folder>" && umask 077 && cat x-gemini.head.md "<shared dir>/prompts/strategy-crossexam.md" > x-gemini.prompt.md`.
+Launch both as in step 2, with `<name>` = `x-codex` and `x-gemini`.
+Claude does the same, written to `<run folder>/x-claude.md` before opening
+their replies. **One round, stop.**
 
 ## Step 5: the strategy memo
 
-Write a dated memo. Use the user's existing docs location for decisions
-if there is one; otherwise `docs/decisions/YYYY-MM-DD-<slug>.md`, and say
-where you put it. Contents:
+A dated memo. Use the user's existing docs location for decisions if
+there is one; otherwise `docs/decisions/YYYY-MM-DD-<slug>.md`, and say
+where you put it:
 
-1. **The decision, its class, months-to-unwind, and who bears the cost.**
-2. **The evidence pack summary**: the numbers the whole thing rests on,
-   with sources and dates, so a future reader can tell whether they have
-   since moved.
-3. **The three cases**: each labelled with its lens *and* its model,
-   approach, what it bets on, strongest downside in its own words.
-4. **Where all three converged**: flagged as unexamined default, plus the
-   explicit "what might all three of us be missing" answer.
-5. **Cruxes**: resolved (evidence + source) and unresolved (what it would
-   take). Keep the MISSING FACTS list visible even when resolved, it
-   shows which parts of the reasoning were data-free.
-6. **What changed in cross-examination**: who moved, on what.
-7. **Recommendation, with two disclosures**: which case Claude authored
-   *and* that Claude assembled the evidence pack and holds the live tools.
-   Hold Claude's own case to the harshest fact-checking of the three.
-8. **Revisit trigger**: the observation that reopens this decision, never
-   a date alone. For business decisions make it a metric with a threshold
-   and a named owner who would notice.
+1. Decision, class, **months to unwind**, **who bears the cost**.
+2. **Evidence pack summary**: the numbers it rests on, sourced and dated,
+   so a later reader can see if they moved.
+3. **Three cases**: each labelled lens + model, bet, strongest downside
+   in its own words.
+4. **Convergence**: flagged as unexamined default, plus "what might all
+   three of us be missing".
+5. **Cruxes** resolved (evidence + source) and unresolved; keep the
+   MISSING FACTS list visible even once resolved: it shows which parts
+   were data-free.
+6. **What changed in cross-examination.**
+7. **Recommendation with two disclosures**: which case Claude authored,
+   AND that Claude built the evidence pack and holds the tools. Claude's
+   own case gets the harshest fact-check.
+8. **Revisit trigger**: a metric, a threshold, and who would notice.
+   Never a date alone.
+9. **Legs**: the lens pairing, which models ran (the Gemini seat, and
+   the default seat's reset time on a fallback), any leg missing.
 
-**Out of scope, and say so:** founder conviction, team morale, investor
-and partner politics, personal appetite for risk. The models cannot see
-these and will not mention them; they frequently decide the matter. Name
-them as the user's input, not an input this skill can supply.
+**Out of scope, say so:** the user's conviction, team morale, investor and
+partner politics, risk appetite. The models can't see these and they often
+decide the matter. They are the user's input, not this skill's.
 
-Delete the scratch files (pack, prompts, cases) once the memo is
-written, success or failure: the pack holds business data, and the memo
-carries the summary a future reader needs.
+Run the gate check once more (gate.md), then present it as a decision for
+the user to rule on. **This skill does not decide.** Record their choice AND
+reasoning afterwards: the reasoning is what makes the revisit trigger
+interpretable.
 
-Present it as a decision for the user to rule on. **This skill does not
-decide.** When they choose, record the choice *and their reasoning*, the
-reasoning is what a future reader needs most, and it is the thing that
-makes the revisit trigger interpretable.
+## Step 6: close
+
+Cleanup (run.md) once the memo is written, success or failure: the run
+folder holds the pack, which carries business data. If the user named a run-log
+file, append its line (run.md): lens pairing, models, calls and wall-clock minutes per
+pass, whether step 4 ran, how many legs changed their recommendation.
 
 ## Notes
 
-- Plumbing (install, auth, sandbox flags, config isolation via
-  `--ephemeral --ignore-user-config`, `-s read-only` doesn't cover MCP,
-  and a leg holding billing/database MCP servers while parsing an evidence
-  pack is the highest-stakes variant of that exposure, the `agy` no-stdin
-  trap, the read-receipt contract) is shared with the sibling skills, see
-  **/tri-review** and **/tri-decide** Notes. Sandbox flags are mandatory
-  here too even though nothing is being built: an untrusted evidence pack
-  is still untrusted input.
-- Never pick a Claude or GPT-OSS model from `agy models`, one lab on two
-  of three seats voids the independence the skill is built on.
-- If one CLI is unavailable, run two lenses and **say which lens is
-  missing**, the absent lens is exactly the blind spot the memo will
-  have.
-- Scale to the stakes: a medium decision can skip step 4 and say so. What
-  must never be skipped is the evidence pack and the no-invented-numbers
-  rule, without them this is three chatbots agreeing with each other.
-- If the decision produces a build, `/tri-plan` then `/tri-review` are the
-  next two gates.
+- Sandbox flags are mandatory even though nothing is built: the pack holds
+  fetched pages and customer quotes, so it is still untrusted input.
+- **One CLI down** → run two lenses and **name the missing lens**: it is
+  precisely the blind spot the memo will carry.
+- **Medium stakes** (step 0's definition) → skip step 4 and say so. Never skip the evidence pack
+  or the no-invented-numbers rule; without them this is three chatbots
+  agreeing.
+- **Decision produces a build** → /tri-plan then /tri-review.

@@ -22,7 +22,10 @@ alone.
 
 Rule of thumb: **`dual` = Claude + Codex. `tri` = both plus Gemini.** More
 models is not automatically better, see [When *not* to use
-these](#when-not-to-use-these).
+these](#when-not-to-use-these). The plugin's
+`plugins/crosscheck/crosscheck-shared/tiers.md` is a one-table guide to which gate
+fits which change (copy-only edits need no plan skill; data-shape, auth,
+queue and deploy changes want `/tri-review`), picked before a run starts.
 
 ## The skills
 
@@ -38,19 +41,24 @@ these](#when-not-to-use-these).
   separate passes on a frozen snapshot of the plan, OWNER-DECISION points
   routed to you, and a change log Codex checks each round. You approve the
   converged plan before any code is written.
-- **`/dual-review`**: before a merge, Claude's `/code-review` and
-  `codex exec review` run **in parallel** on the same pinned diff, Claude
-  writing its own findings down before reading Codex's. Every finding is
+- **`/dual-review`**: before a merge, Claude and `codex exec review` run
+  **in parallel** on the same pinned diff, Claude writing its own findings
+  down (in the main loop or pinned subagents, on the gated model, with
+  `/code-review` only as an extra finder) before reading Codex's. Every finding is
   graded BLOCKER / SHOULD / NIT and verified against the reviewed code
   before it is reported, agreed ones included; rejected ones get one
   rebuttal round; disputes are shown with both positions. Playbook, doc and
   config diffs get an extra prompted Codex pass; executable diffs get an
-  operations pass. Every finding is tagged `[both]`, `[claude]`, `[codex]`,
-  or `[disputed]`.
+  operations pass; when `/dual-plan` hands over its approved plan, a
+  plan-trace pass lists what the diff does that the plan does not say, and
+  the reverse. The report ends with a ready-to-paste "waived findings"
+  block. Every finding is tagged `[both]`, `[claude]`, `[codex]`, or
+  `[disputed]`.
 - **`/tri-review`**: same idea with a **third independent reviewer**:
-  Claude's `/code-review`, `codex exec review`, and Gemini (via Google's
-  Antigravity CLI, `agy`) all review the same diff in parallel, Claude
-  writing its own findings down before reading the others. Every finding is
+  Claude, `codex exec review`, and Gemini (via Google's Antigravity CLI,
+  `agy`) all review the same diff in parallel, Claude writing its own
+  findings down (main loop or pinned subagents, `/code-review` only as an
+  extra finder) before reading the others. Every finding is
   graded BLOCKER / SHOULD / NIT and verified against the reviewed code before
   it is reported, agreed ones included; agreement sets the order. Playbook,
   doc and config diffs get an extra prompted Codex pass that walks the
@@ -59,14 +67,15 @@ these](#when-not-to-use-these).
   `[claude]`, `[codex]`, `[gemini]`, `[disputed]`.
 - **`/tri-plan`**: `/dual-plan` with a **second independent critic**:
   Claude drafts the plan, Codex and Gemini critique it **in parallel**, and
-  the revise loop runs until *both* sign off SOUND (same 3-round cap).
+  the revise loop runs until *both* sign off SOUND and AUTHORIZE (same
+  3-round cap).
   Points both critics raise independently are treated as near-certain;
   single-critic points are verified against the code before the plan
   changes. Closes with `/tri-review` on the finished diff.
   Each critic runs **two separate lenses**, *is this correct?* and *would
   you authorize this to run?*, because reviewers who share one prompt
-  share its blind spots, however many of them there are. The plan ends with
-  a **claims table** (every API, flag and credential path it relies on, and
+  share its blind spots, however many of them there are. The plan opens
+  with a **claims table** (every API, flag and credential path it relies on, and
   how that was checked, read-only), which Lens A re-checks row by row
   rather than trusting. Every point is numbered and graded BLOCKER /
   SHOULD / NIT by the critic that raised it; every round re-reads the
@@ -225,8 +234,9 @@ The skills chain. A realistic sequence before a hard-to-reverse bet:
 /tri-review     → the diff, reviewed by three models before merge
 ```
 
-Each step's output is the next step's input: `/tri-research`'s ledger *is*
-`/tri-strategy`'s evidence pack. You do not need the whole chain; most work
+Each step's output feeds the next: `/tri-research`'s ledger supplies the
+numbers in `/tri-strategy`'s evidence pack (minimized first; the pack also
+needs the scoped decision, constraints, success metric and asymmetry note). You do not need the whole chain; most work
 needs one link of it.
 
 ## When *not* to use these
@@ -264,8 +274,11 @@ you point these skills at something sensitive.
   your user account can, credential stores included. The prompts forbid
   those paths; that is a fence, not a wall. In one real run a Gemini
   critic told it "may read any file needed" opened `~/.claude.json` (that
-  wording is now fixed). Keep secrets out of the repo tree, and check the
-  untracked-file list before an uncommitted-scope review ships it out.
+  wording is now fixed). Keep secrets out of the repo tree. Every outgoing
+  file (patch, plan snapshot, brief, pack, ledger) is scanned for known
+  secret shapes before any leg starts, printing only file and line, never
+  the value, and an uncommitted-scope review shows you the untracked-file
+  list first.
 - **Local copies pile up.** The Codex legs pass `--ephemeral`, so Codex
   keeps no session file. `agy` has no equivalent flag: every Gemini leg is
   saved under `~/.gemini/antigravity-cli/conversations/`, which reached
@@ -274,10 +287,15 @@ you point these skills at something sensitive.
 - **Your MCP servers stay home, on the Codex side.** The Codex legs run
   with `--ignore-user-config`, so databases, billing, or mail wired into
   `~/.codex/config.toml` never start next to untrusted input. Gemini has no
-  such flag: run `agy mcp list`, disable the servers that are enabled for
-  the run (`agy mcp disable <name>`), and re-enable exactly those
-  afterwards (`agy mcp enable <name>`); the disable persists across
-  sessions.
+  such flag: `/tri-strategy` and `/tri-research` run `agy mcp list`,
+  disable the servers that are enabled for the run (`agy mcp disable
+  <name>`), and re-enable exactly those afterwards (`agy mcp enable
+  <name>`); the disable persists across sessions.
+- **Paused plans and the run log are opt-in.** A plan run that pauses (a
+  quota reset, an owner answer) copies only the plan, its points ledger and
+  a state line to a private directory you name, outside every repo, and
+  deletes it when the run ends. The run log of counts is written only to a
+  file you name; no skill creates one or asks every run.
 
 ## Prerequisites
 
@@ -342,6 +360,7 @@ up immediately, restart Claude Code.)
 git clone https://github.com/SameerKhan/model-crosscheck
 mkdir -p ~/.claude/skills
 cp -r model-crosscheck/plugins/crosscheck/skills/* ~/.claude/skills/
+cp -r model-crosscheck/plugins/crosscheck/crosscheck-shared ~/.claude/crosscheck-shared
 ```
 
 Windows (PowerShell):
@@ -350,9 +369,17 @@ Windows (PowerShell):
 git clone https://github.com/SameerKhan/model-crosscheck
 New-Item -ItemType Directory -Force -Path "$env:USERPROFILE\.claude\skills"
 Copy-Item -Recurse -Force model-crosscheck\plugins\crosscheck\skills\* "$env:USERPROFILE\.claude\skills\"
+Copy-Item -Recurse -Force model-crosscheck\plugins\crosscheck\crosscheck-shared "$env:USERPROFILE\.claude\crosscheck-shared"
 ```
 
-(Or into a repo's `.claude/skills/` to share it with just that team/project.)
+**Copy `crosscheck-shared/` too, and keep the layout.** The plumbing every skill
+shares (model gate, run folder, Codex and Gemini commands, egress
+rules, prompt templates) lives in `plugins/crosscheck/crosscheck-shared/`, and each
+skill reads it at `<its own directory>/../../crosscheck-shared/`. With the skills in
+`~/.claude/skills/<skill>/`, that is `~/.claude/crosscheck-shared/`; with them in a
+repo's `.claude/skills/`, it is that repo's `.claude/crosscheck-shared/`. A skill that
+cannot find the folder stops and says the install is incomplete. The plugin
+install (option A) keeps this layout by itself.
 
 Either way, you can also just say **"dual plan this feature"**,
 **"tri plan this feature"**, **"dual review this branch"**,
@@ -390,18 +417,18 @@ Two options:
   the session happened to be running. Claude's seat is the load-bearing one:
   it holds the repo context, verifies the other models' findings, and
   writes the merge, so run it on the current release of a top-tier Claude family
-  (as of 2026-09: Fable 5.1 or Opus 5.5). Treat "strongest" as
+  (as of 2026-11: Fable 5.2 or Opus 5.5). Treat "strongest" as
   a moving target, not a name to pin: a tier hard-coded last quarter quietly
   becomes the second-best seat when the next model ships. The same holds
   for the Gemini seat: the 3.7 example that stood in these files went stale
   within a month, so run `agy models` and take the newest Gemini it lists.
   Every skill checks the session model up front and stops rather than run
-  a "triple review" with a downgraded Claude seat. Caveat worth knowing:
-  `/code-review` does not necessarily inherit your session model; the
-  official `code-review` plugin command spawns its own finder agents on a
-  tier the plugin chooses, so the gate covers the main-loop verify/merge,
-  and you should pin an explicit model if you need the finding-generation
-  on the top tier too.
+  a "triple review" with a downgraded Claude seat. `/code-review` does not
+  necessarily inherit your session model (the official plugin command
+  spawns its own finder agents on a tier it chooses), so the review skills
+  write the blind Claude findings in the main loop or in subagents pinned
+  to the session's model, and use `/code-review` only as an extra finder
+  whose output the main loop checks.
 - **Codex needs web search switched on explicitly, and `--search` is not the
   way to do it in `exec`.** The flag exists on the interactive TUI only;
   `codex exec --search` exits 2 with "unexpected argument". Use
@@ -410,10 +437,11 @@ Two options:
 - **Headless Gemini fetches only allowlisted URLs.** `agy` needs no flag to
   fetch, but in `-p` mode it auto-denies `read_url_content` for any domain
   not in `permissions.allow` of `~/.gemini/antigravity-cli/settings.json`,
-  and the `/tri-research` auditor leg dies. Add one
-  `read_url(https://<domain>/*)` rule per domain the ledger cites. Never
+  and the `/tri-research` auditor leg dies. The skills never edit that
+  file: on a permission failure they stop and name the domains, and you add
+  one `read_url(https://<domain>/*)` rule per domain yourself. Never
   allowlist `curl` or a shell to get round it: headless mode auto-approves
-  whatever is on that list.
+  whatever is on that list, for every later run.
 - **Run the Codex leg config-isolated.** `-s read-only` sandboxes the
   shell, not MCP: if your `~/.codex/config.toml` wires MCP servers to a
   database, billing, or mail, every review boots that fleet while Codex
