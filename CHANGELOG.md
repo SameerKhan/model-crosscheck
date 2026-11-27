@@ -5,6 +5,52 @@ Dates are commit dates. Every entry since 1.2.1 was itself reviewed with
 `/tri-review` before it shipped; the findings that changed the release are
 noted where they mattered.
 
+## 2.15.0 (2026-11-27)
+
+`/dual-plan` and `/dual-review` catch up with the tri skills.
+
+The dual skills had not changed since 2.8.0, while `/tri-plan` and
+`/tri-review` gained the 2.9.0 to 2.14.0 rules. Both dual skills now carry
+the tri rules that are not about the Gemini leg, adapted to one critic, and
+each says that when it and its tri sibling disagree on anything but Gemini,
+the tri rule is current.
+
+- **`/dual-review`**: one private run folder; trunk found from
+  CLAUDE.md/AGENTS.md or the server, never assumed; the diff pinned (HEAD
+  plus patch sha256, void if either moves); a throwaway index for
+  uncommitted scope; Claude's findings written blind before Codex's output
+  is opened; BLOCKER / SHOULD / NIT grading with Codex P0-P3 mapped;
+  OWNER-DECISION; prompted walkthrough pass (playbook, doc, config diffs)
+  and operations pass (executable diffs), each validated and retried on its
+  own; every finding verified, agreed ones included; standing risks only
+  from a user-named list; grade disputes in the one rebuttal round; leg
+  validity rules (30-minute stop, one retry, "at capacity" exits 0); a
+  rebuttal reply must quote the disputed file:line or it is a failed run;
+  conflicting trunk declarations stop and ask; running the diff's code
+  only for a change the user owns, in a disposable, offline directory;
+  a no-repo document path; a full PowerShell table.
+- Standing risks: entries that concern only another vendor's CLI are
+  removed before the list goes to Codex, not merely marked as not
+  applying.
+- **`/dual-plan`**: the 2.12.0 round machinery: claims table with
+  behaviour rows and a Codex-only round 0; `OWNER QUESTIONS` with
+  LOAD-BEARING marks; one plan per risk level; two lenses as separate
+  passes per round on a read-only snapshot with a nonce the critic must
+  echo; HEAD equals BASE and a clean tree before every round; complete
+  rounds only count; OWNER-DECISION and `-PENDING-OWNER` verdicts, revoked
+  by a ruling that differs from the reviewed default; check-the-fix change
+  log; `UNREVIEWED` and `FIX-UNVERIFIED` labels; status after every round;
+  the resource-owner and execute-the-artifact sections. A ruling that
+  differs from a reviewed default always gets a review round, past the cap
+  too. Cross-repo repo names and paths go to the vendor only with the
+  user's say-so, else as neutral labels. The co-coder worktree lives in
+  the run folder and is removed at the end of every run. PowerShell forms
+  for the nonce and cleanup.
+- Reviewed before release with Codex: an "execute literally plus port
+  gaps" pass on the source versions (16 findings, all accepted), a
+  confirmation pass (4 more, accepted), and a pass on this public text
+  (9 more, accepted), then a final confirmation.
+
 ## 2.14.0 (2026-11-08)
 
 Gemini quota exhaustion no longer stalls a run.

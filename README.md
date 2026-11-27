@@ -30,16 +30,23 @@ these](#when-not-to-use-these).
 
 - **`/dual-plan`**: Claude drafts an implementation plan, Codex critiques it
   against the actual codebase (read-only), Claude adjudicates each point, and
-  they loop until Codex signs off **SOUND** (max 3 rounds; after that,
-  unresolved disagreements are surfaced to you as a decision point, never
-  papered over). You approve the converged plan before any code is written.
+  they loop until Codex signs off **SOUND** and **AUTHORIZE** (max 3
+  complete rounds; after that, unresolved disagreements are surfaced to you
+  as a decision point, never papered over). Same round machinery as
+  `/tri-plan` with one critic: a claims table checked in a round 0, two
+  lenses (*is this correct?* and *would you authorize this to run?*) as
+  separate passes on a frozen snapshot of the plan, OWNER-DECISION points
+  routed to you, and a change log Codex checks each round. You approve the
+  converged plan before any code is written.
 - **`/dual-review`**: before a merge, Claude's `/code-review` and
-  `codex exec review` run **in parallel** on the same diff. The findings are
-  merged: agreement between two different models is a strong signal;
-  Codex-only findings are verified against the code before being reported
-  (rejected ones get one rebuttal round); disputes are shown with both
-  positions. Every finding is tagged `[both]`, `[claude]`, `[codex]`, or
-  `[disputed]`.
+  `codex exec review` run **in parallel** on the same pinned diff, Claude
+  writing its own findings down before reading Codex's. Every finding is
+  graded BLOCKER / SHOULD / NIT and verified against the reviewed code
+  before it is reported, agreed ones included; rejected ones get one
+  rebuttal round; disputes are shown with both positions. Playbook, doc and
+  config diffs get an extra prompted Codex pass; executable diffs get an
+  operations pass. Every finding is tagged `[both]`, `[claude]`, `[codex]`,
+  or `[disputed]`.
 - **`/tri-review`**: same idea with a **third independent reviewer**:
   Claude's `/code-review`, `codex exec review`, and Gemini (via Google's
   Antigravity CLI, `agy`) all review the same diff in parallel, Claude
