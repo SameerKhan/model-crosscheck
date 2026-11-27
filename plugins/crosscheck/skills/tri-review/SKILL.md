@@ -226,9 +226,22 @@ merge logic) is identical on every platform.
    EOF before it starts, so a background shell with an open stdin hangs
    forever at 0% CPU (see Notes: Codex leg).
 
+   Write this prompt to `<run folder>/gemini-prompt.md` (with any
+   standing-risks list from step 5 appended), then run the command below it:
+
+   > You are a senior code reviewer. Read the file <PATCH_PATH> with read_file, it is a git diff. Review it for real bugs only (correctness, security, data loss), not style. You MAY read_file the repo files named in the diff headers for surrounding context, but do NOT search or explore beyond them and do NOT run commands. Begin your reply with one line: INSPECTED: <number of files in the diff> | <the first diff --git header line, verbatim>. If you could not read the file, output FILE-NOT-READ instead of a review. Then output findings as one line each: file:line | BLOCKER or SHOULD or NIT | issue | why it breaks. If none, output CLEAN on the line after the INSPECTED preamble. If a point can only be settled by the user or a resource owner (a policy, whether a credential may be used, a retention term, a product choice), also mark it OWNER-DECISION and say what must be decided.
+
    ```bash
-   agy --sandbox --model <gemini-seat> --print-timeout 8m -p "You are a senior code reviewer. Read the file <PATCH_PATH> with read_file, it is a git diff. Review it for real bugs only (correctness, security, data loss), not style. You MAY read_file the repo files named in the diff headers for surrounding context, but do NOT search or explore beyond them and do NOT run commands. Begin your reply with one line: INSPECTED: <number of files in the diff> | <the first diff --git header line, verbatim>. If you could not read the file, output FILE-NOT-READ instead of a review. Then output findings as one line each: file:line | BLOCKER or SHOULD or NIT | issue | why it breaks. If none, output CLEAN on the line after the INSPECTED preamble. If a point can only be settled by the user or a resource owner (a policy, whether a credential may be used, a retention term, a product choice), also mark it OWNER-DECISION and say what must be decided." > <run folder>/gemini.out 2>&1
+   agy --sandbox --model <gemini-seat> --print-timeout 8m -p "$(cat "<run folder>/gemini-prompt.md")" > <run folder>/gemini.out 2>&1
    ```
+
+   **Every prompt goes to a file first.** Never paste prompt text inside
+   double quotes on a command line: backticks and `$(...)` in a quoted
+   finding, a code citation or a standing-risks list would be run by the
+   shell, and their output sent to the vendor. The fixed one-line
+   preflight probe is the only exception. Codex reads the file on
+   stdin (`- < <file>`); Gemini gets `-p "$(cat <file>)"`, whose output the
+   shell does not expand again (PowerShell: `-p (Get-Content <file> -Raw)`).
 
    Always pass `-s read-only` (Codex) and `--sandbox` (Gemini), a reviewer
    must never touch the tree, and the diff under review is untrusted input:
@@ -440,11 +453,14 @@ merge logic) is identical on every platform.
    CONCEDE-GRADE or DEFEND-GRADE, and the finding itself is kept either
    way; an unresolved grade is reported `[disputed]` with both grades,
    filed under the higher:
+   Each follow-up is written to a file in the run folder first (step 3,
+   "Every prompt goes to a file first"):
    - Codex: `codex exec --ephemeral --ignore-user-config -s read-only
-     -c model_reasoning_effort="high" "<prompt>" < /dev/null` (the
-     prompt as an argument, stdin closed as in step 3).
-   - Gemini: `agy --sandbox --model <gemini-seat> -p "..."` (include the
-     refutation inline; reference the patch file again).
+     -c model_reasoning_effort="high" -o "<run folder>/rebut-codex.out"
+     - < "<run folder>/rebut-codex.md" 2> "<run folder>/rebut-codex.err"`.
+   - Gemini: `agy --sandbox --model <gemini-seat> --print-timeout 8m -p
+     "$(cat "<run folder>/rebut-gemini.md")" > "<run folder>/rebut-gemini.out" 2>&1`
+     (the file holds the refutation and names the patch file again).
    Require the reply to open by quoting the disputed finding's file:line
    verbatim, a bare CONCEDE with no quote is a failed run, not a
    concession; re-send once. Tell **Gemini** it may not run commands: a
@@ -512,8 +528,15 @@ merge logic) is identical on every platform.
 
   ```bash
   agy --sandbox --model <gemini-seat> --print-timeout 8m --output-format json \
-    --json-schema "<this skill's base directory>/receipt.schema.json" -p "<the step 3 prompt, with its last two sentences replaced by: Fill the schema, inspected_files = number of files in the diff, first_header = the first diff --git line verbatim, verdict = CLEAN or FINDINGS (FILE-NOT-READ if you could not open the file), findings = one string per defect as file:line | BLOCKER or SHOULD or NIT | issue | why it breaks>"
+    --json-schema "<this skill's base directory>/receipt.schema.json" -p "$(cat "<run folder>/gemini-schema-prompt.md")"
   ```
+
+  `gemini-schema-prompt.md` holds the step 3 prompt with its last two
+  sentences replaced by: Fill the schema, inspected_files = number of files
+  in the diff, first_header = the first diff --git line verbatim, verdict =
+  CLEAN or FINDINGS (FILE-NOT-READ if you could not open the file),
+  findings = one string per defect as file:line | BLOCKER or SHOULD or NIT
+  | issue | why it breaks.
 
   The reply is a JSON envelope: read its `structured_output` object (the one
   validated against the schema, the free-text `response` field may carry
@@ -525,7 +548,7 @@ merge logic) is identical on every platform.
   them exits 2), and it silently ignores `--output-schema` (both verified on
   codex-cli 0.146). It reads the repo itself, so there is no path to lose.
   For the custom-prompt form (tri-research's auditor, for one), `codex exec
-  --output-schema <file> "<prompt>" < /dev/null` does work: it prints the
+  --output-schema <file> - < <prompt file>` does work: it prints the
   constrained JSON directly, with no `structured_output` envelope to look
   for.
 - **Constrain exploration explicitly** ("do NOT search or explore beyond

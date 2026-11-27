@@ -55,7 +55,6 @@ and translate; don't paste the bash form and hope:
 | bash/zsh | PowerShell |
 |---|---|
 | `codex exec ... - < "$PROMPT"` | `Get-Content $prompt \| codex exec ... -`, PowerShell **reserves `<`** and errors on it |
-| `codex exec ... "<spec>" < /dev/null` | `$null \| codex exec ... "<spec>"` (closes stdin; untested on Windows) |
 | `PROMPT=$(mktemp)` | `$prompt = (New-TemporaryFile).FullName` |
 | `mktemp -d` (the run folder) | `New-Item -ItemType Directory -Path (Join-Path $env:TEMP ("dual-plan." + [guid]::NewGuid().ToString('N')))` |
 | `openssl rand -hex 4` | `[guid]::NewGuid().ToString('N').Substring(0,8)` |
@@ -453,28 +452,30 @@ liveness check, only surfaced when the code was actually run.
 For a large feature with a cleanly separable piece, Codex can implement that
 piece itself in an ISOLATED git worktree:
 
+Write the subtask spec to `<run folder>/cocoder-spec.md` first (never inline
+in double quotes), then, with literal paths in every command:
+
 ```bash
 umask 077
-WT=$(mktemp -d "<run folder>/wt.XXXXXX")
-git worktree add "$WT" HEAD
-cd "$WT" && codex exec --ephemeral --ignore-user-config --sandbox workspace-write -c model_reasoning_effort="high" "<subtask spec>" < /dev/null
+mkdir -m 700 "<run folder>/wt"
+git -C "<repo root>" worktree add "<run folder>/wt" HEAD
+cd "<run folder>/wt" && codex exec --ephemeral --ignore-user-config --sandbox workspace-write -c model_reasoning_effort="high" -o "<run folder>/cocoder.out" - < "<run folder>/cocoder-spec.md" 2> "<run folder>/cocoder.err"
 ```
 
-`< /dev/null` closes stdin: with the spec passed as an argument, `codex
-exec` still waits for stdin to reach EOF and hangs in a background shell
-(see /dual-review's Notes). The config-isolation flags matter more here
+The spec arrives on stdin, so Codex never waits on an open stdin (see
+/dual-review's Notes). The config-isolation flags matter more here
 than anywhere else, because this is the one run that can write: without
 them, every MCP server in `~/.codex/config.toml` is live next to a
 write-enabled agent.
 
-(On Windows: `$WT = (New-Item -ItemType Directory -Path (Join-Path "<run folder>" ("wt." + [guid]::NewGuid().ToString('N')))).FullName`,
-the table's `New-TemporaryFile` creates a *file*, not a directory. The
+(On Windows: `New-Item -ItemType Directory -Path "<run folder>\wt"`, and
+`Get-Content "<run folder>\cocoder-spec.md" -Raw | codex exec ... -`. The
 requirement is that the worktree lives outside the primary working tree.)
 
 Then Claude reviews Codex's working-tree diff in the worktree, applies and
 commits the accepted changes onto **the branch the feature started on**
 (not a hard-coded main branch), and /dual-review still gates the combined
-result. Then remove the worktree (`git worktree remove --force "$WT"`),
+result. Then remove the worktree (`git -C "<repo root>" worktree remove --force "<run folder>/wt"`),
 after saving any rejected work the user wants to keep. Never point a
 write-enabled Codex at the user's primary working tree.
 

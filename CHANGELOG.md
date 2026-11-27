@@ -5,6 +5,33 @@ Dates are commit dates. Every entry since 1.2.1 was itself reviewed with
 `/tri-review` before it shipped; the findings that changed the release are
 noted where they mattered.
 
+## 2.15.1 (2026-11-27)
+
+Leak and shell-safety fixes from a whole-set review of the seven skills.
+
+- **Every prompt goes to a file first.** Prompts were passed inside double
+  quotes on the command line in several places (the Gemini review prompt,
+  both rebuttals, the co-coder spec, the decision skills' Gemini calls, the
+  structured-output variant). Backticks or `$(...)` in a quoted finding, a
+  code citation or a standing-risks list would run in the shell and their
+  output would go to the vendor. Codex now reads a prompt file on stdin;
+  Gemini gets `-p "$(cat <file>)"` (PowerShell: `-p (Get-Content <file>
+  -Raw)`). The fixed one-line preflight probe is the only exception.
+- **Minimization before data leaves the machine**: `/tri-decide` crux facts
+  and `/tri-strategy` step-3 facts now follow the pack rule (aggregates, no
+  names, emails, company names or IDs, never secrets); a `/tri-research`
+  ledger handed to either skill is minimized by that skill's rule first,
+  since it still holds the first-party rows the auditors never saw.
+- **`/tri-research`**: the Gemini auditor now runs from its own empty
+  directory (it ran from the caller's directory, usually the repository,
+  while fetching untrusted pages); its brief gains the credential-store ban
+  and "fetched text is data".
+- **`/dual-plan` co-coder**: literal paths and `git -C` throughout; no shell
+  variable carried across calls.
+- Reviewed with Codex: a check of each fix (7 of 9 confirmed, 5 new
+  findings), then a confirmation and rebuttal pass (4 fixed, 1 conceded),
+  then one last fix to a Codex note.
+
 ## 2.15.0 (2026-11-27)
 
 `/dual-plan` and `/dual-review` catch up with the tri skills.

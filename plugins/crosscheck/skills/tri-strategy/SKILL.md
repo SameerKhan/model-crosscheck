@@ -198,8 +198,14 @@ codex exec --ephemeral --ignore-user-config -s read-only -c model_reasoning_effo
 ```
 
 ```bash
-agy --sandbox --model <gemini-seat> --print-timeout 12m -p "Read the evidence pack at <PACK_ABS_PATH> with read_file first. <the ask below, its lens filled in, plus the READ line requirement>"
+agy --sandbox --model <gemini-seat> --print-timeout 12m -p "$(cat "<gemini prompt file>")"
 ```
+
+The Gemini prompt file (another `mktemp`, written like `$ASK`) holds "Read the evidence pack at <PACK_ABS_PATH> with
+read_file first.", the ask below with its lens filled in, and the READ line
+requirement. Never paste prompt text inside double quotes on the command line:
+backticks or `$(...)` in it would run in the shell (PowerShell:
+`-p (Get-Content <file> -Raw)`).
 
 Require the Gemini reply to open with one line, `READ: <the evidence
 pack's first line, verbatim>` (or `FILE-NOT-READ`); a lens argument
@@ -248,7 +254,7 @@ that before committing.
 Send each leg the other two cases **stripped of both attribution and lens
 label**, "Case A / B / C", plus the facts resolved in step 3. Models
 defer to named authorities, and telling a model it is reading "the
-economics case" invites it to concede on economics rather than think.
+economics case" invites it to concede on economics rather than think. **Minimize step-3 facts before they leave the machine**, by the same rule as the pack: aggregates, not customer-level rows; no names, emails, company names or IDs in quoted support text; never secrets.
 
 Every CLI call is a fresh session with no memory of step 2, so each prompt
 must also carry the pack and **that leg's own step-2 case labelled YOUR

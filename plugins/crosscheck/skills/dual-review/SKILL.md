@@ -293,7 +293,10 @@ translate; don't paste the bash form and hope:
    confirms but would grade lower goes back as CONCEDE-GRADE /
    DEFEND-GRADE, the finding is kept either way, and an unresolved grade
    is `[disputed]` with both grades, filed under the higher.
-   `codex exec --ephemeral --ignore-user-config -s read-only -c model_reasoning_effort="high" "<prompt>" < /dev/null`.
+   Write the follow-up to `<run folder>/rebut.md` first (never inline in
+   double quotes: backticks or `$(...)` in a quoted finding would run in the
+   shell), then
+   `codex exec --ephemeral --ignore-user-config -s read-only -c model_reasoning_effort="high" -o "<run folder>/rebut.out" - < "<run folder>/rebut.md" 2> "<run folder>/rebut.err"`.
    Require the reply to open by quoting the disputed finding's file:line
    verbatim; a bare CONCEDE with no quote is a failed run, not a
    concession: re-send once.

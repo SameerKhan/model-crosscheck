@@ -134,8 +134,13 @@ codex exec --ephemeral --ignore-user-config -s read-only -c model_reasoning_effo
 ```
 
 ```bash
-agy --sandbox --model <gemini-seat> --print-timeout 12m -p "Read the brief at <BRIEF_ABS_PATH> with read_file first. <the ask below, verbatim, plus the READ line requirement>"
+agy --sandbox --model <gemini-seat> --print-timeout 12m -p "$(cat "<gemini prompt file>")"
 ```
+
+The Gemini prompt file (another `mktemp`, written like `$ASK`) holds "Read the brief at <BRIEF_ABS_PATH> with read_file
+first.", the ask below verbatim, and the READ line requirement. Never paste prompt text inside double quotes on the command line:
+backticks or `$(...)` in it would run in the shell (PowerShell:
+`-p (Get-Content <file> -Raw)`).
 
 Sandbox flags are mandatory (`-s read-only`, `--sandbox`), a proposer has
 no business writing to the tree. Remember `agy -p` does not read stdin;
@@ -185,7 +190,10 @@ Send each external leg the other two proposals **stripped of
 attribution**, "Approach A / B / C", never "Claude's approach". Models
 defer to named authorities and to whatever sounds like the house position;
 removing labels buys an actual reconsideration. Include any crux facts
-resolved in step 3.
+resolved in step 3, **minimized before they leave the machine**:
+aggregates, not customer-level rows or quotes with names, emails, company
+names or IDs; for cross-repository facts, repository, path and direction
+only, never matched code from private repositories; never secrets.
 
 Every CLI call is a fresh session with no memory of step 2, so each
 cross-examination prompt must carry the brief, **that leg's own step-2
