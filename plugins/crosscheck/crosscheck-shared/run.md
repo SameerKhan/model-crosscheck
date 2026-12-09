@@ -250,3 +250,34 @@ production, a test), append a line then: date, slug, and `MISSED-BY-ALL`
 or the leg and pass that raised it; nobody can know a miss at review time.
 Cut a pass only after enough representative runs show it adds no unique
 confirmed findings.
+
+## Working rules for every run
+
+These apply to all seven skills. They change how work is briefed and
+repeated. They do not change the blind legs, the pinned snapshot, the gate
+or any approval.
+
+- **Briefs to a Claude subagent** (finders, verifiers, fixers) carry the
+  goal, why it matters and a done-when test per item, plus paths and
+  finding ids. No step script unless order matters. The prompt templates
+  for Codex and Gemini stay as written.
+- **Reuse evidence.** Test, build or fetch output already recorded for the
+  same pinned commit or the same bytes is cited in the report, not re-run.
+  Re-run only what changed or was never run. A leg's own claim is not
+  evidence; verifying each finding against the code stays.
+- **After a fix round in dual-review or tri-review, one confirming pass.**
+  Pin the fixed state as a new snapshot (new hash and secret scan, as in
+  "Pin what is sent"), then send it with the open finding ids to one leg
+  (the one that raised most of them) and ask for each finding CLOSED or
+  OPEN plus anything the fix broke. Do not start a fresh full run. Run the
+  full skill again only when the fix touches auth, billing, production
+  data or rollout, or rewrote more than the findings asked for.
+  Text the fix rewrote is re-read once.
+  Plan skills (dual-plan, tri-plan) keep their own rule: every revised
+  plan goes to every lens or critic.
+- **Small work stays in the main loop**: single reads, one-file edits,
+  report text. Spawn only for a blind leg, a pinned model, or parallel work.
+- **Every subagent return ends with an "Issues:" line**: broken tool,
+  denied command, missing file, failed credential, or "none". The final
+  report carries it just above any closing block the skill requires (such
+  as the waiver block). Never work around a deny.

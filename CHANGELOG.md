@@ -5,6 +5,19 @@ Dates are commit dates. Every entry since 1.2.1 was itself reviewed with
 `/tri-review` before it shipped; the findings that changed the release are
 noted where they mattered.
 
+## 2.17.0 (2026-12-09)
+
+Working rules for every run, in `crosscheck-shared/run.md`: briefs to
+Claude subagents state the goal, why and a done-when test instead of a step
+script; evidence already recorded for the same pinned commit is cited, not
+re-run; after a dual-review or tri-review fix round, one confirming pass on
+a newly pinned snapshot instead of a fresh full run (full again for auth,
+billing, production data or rollout; plan skills keep every-lens review of
+every revision); small work stays in the main loop; every subagent return ends with an
+"Issues:" line, placed above any closing waiver block. Blind legs, pinning, the gate and approvals are unchanged.
+Reviewed with one Codex pass (2 BLOCKER, 1 SHOULD, all fixed) and one
+confirming pass under the new rule.
+
 ## 2.16.0 (2026-11-27)
 
 Shared plumbing, one set of prompt templates, and the fixes from a
