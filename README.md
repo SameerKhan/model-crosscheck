@@ -21,8 +21,9 @@ again while checking it. A model from a different company makes different
 mistakes, so it catches things the first one can't see.
 
 This is a free plugin for [Claude Code](https://claude.com/claude-code) with
-seven commands. Think of it as an LLM council for your work: Claude and OpenAI's
-Codex each look at it separately, and the `tri` commands add Google's Gemini.
+seven commands. Think of it as an LLM council for your work, or a second opinion
+on every AI code review: Claude and OpenAI's Codex each look at it separately,
+and the `tri` commands add Google's Gemini.
 Claude then checks what they found and gives you one report. Where they still
 disagree, you see both sides.
 
@@ -73,6 +74,9 @@ real review of this repo:
 | **Codex** | Read-only mode stops changes, not leaks. A malicious web page could still get private data into a search. |
 | **Claude** | The worked example overstates its case. One answer was incomplete, not wrong. |
 
+Each bug also says what sets it off, and whether the reviewer checked it in the
+code or is assuming.
+
 Start at the top. When two models that never saw each other's work point at the
 same line, it is probably a real bug. Claude checks every finding against the
 code before you see it. If the models still disagree after one reply each, you
@@ -100,6 +104,20 @@ these commands. The same test also found that a second reviewer did not help an
 AI fix more of the bugs, so these commands check most fixes once and stop. Only
 risky fixes, such as login or payments, and ones that grew past the finding get
 another full review.
+
+## What's new in 3.1
+
+- **Code reviews ask a second question.** Besides "is this code wrong?", Codex
+  now asks who else uses it, who loses something that worked, and what happens
+  when something fails.
+- **Plans stop going in circles.** If the same points keep coming back, you are
+  asked early, and offered a smaller version of the plan.
+- **Decisions end with a first step,** and each model is asked what every option
+  leaves out.
+- **Research checks its quotes** against the saved page before the other models
+  audit them.
+
+[Full changelog](CHANGELOG.md)
 
 ## Choose your models
 

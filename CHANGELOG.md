@@ -23,9 +23,11 @@ Better questions, learned from reading similar projects (README, "Thanks").
   round that only repeats settled points ends the loop early, with the choice
   to cut scope.
 - **Decisions and strategy:** in the cross-examination, each model is asked what
-  every option leaves out, and the record names the smallest first step that would test the choice.
+  every option leaves out, and the record names the smallest first step that
+  would test the choice.
 - **Research:** Claude checks that each quoted line is on the saved page before
   the auditors start.
+- **Easier to find:** plain descriptions and keywords in the plugin files.
 
 ## 3.0.0 (2026-12-22)
 
