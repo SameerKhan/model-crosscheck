@@ -102,7 +102,10 @@ the whole ledger is Claude's alone.
 save the page's full text as fetched to `<run folder>/pages/<row ID>.txt`,
 first line the URL and the date. Save the page, not an extract: an extract
 carries Claude's reading of it. Codex opens every page live, so a wrong copy
-shows up as the two disagreeing. With no page to save, leave out the last
+shows up as the two disagreeing. Then look for each row's literal string in
+its saved page, with the file-search tool: page text never goes into a shell
+command. Not there: open the page again and fix the row, or mark it
+`UNSOURCED`. With no page to save, leave out the last
 command. Record what it prints: after the audit the same command must print
 the same line.
 

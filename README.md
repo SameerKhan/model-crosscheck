@@ -82,6 +82,23 @@ see both sides and decide.
 single right answer, so everyone agreeing can just mean everyone shares the same
 habit. They focus on where the models **disagree**.
 
+### Is a second model worth it?
+
+For finding bugs, yes. We compared the published runs of
+[Cross-Review Bench](https://github.com/lploc94/cross-review-bench), a public
+benchmark, on 120 known bugs in real open-source projects:
+
+| Reviewed by | Known bugs found |
+|---|---|
+| Codex, once | 50% |
+| Codex, twice | 57% |
+| Codex and Claude | 72% |
+| Codex, Claude and Gemini | **80%** |
+
+Those runs used slightly older models and that project's own prompts, not
+these commands. The same test also found that a second reviewer did not help an
+AI fix more of the bugs, so these commands check your fixes once and stop.
+
 ## Choose your models
 
 Each command asks which models to use before it starts, with a recommended
@@ -218,5 +235,17 @@ them if you keep `skills/` and `crosscheck-shared/` side by side.
 - [What leaves your machine](docs/privacy.md)
 - [Tips learned the hard way](docs/lessons.md), if you are connecting models yourself
 - [Changelog](CHANGELOG.md)
+
+## Thanks
+
+Version 3.1 borrows ideas from
+[flow-next](https://github.com/gmickel/flow-next),
+[cross-review](https://github.com/lploc94/cross-review),
+[adversarial-review](https://github.com/ng/adversarial-review),
+[Codex plugin for Claude Code](https://github.com/openai/codex-plugin-cc),
+[decent-skills](https://github.com/cochinescu/decent-skills),
+[claude-codex-review](https://github.com/KamakuraCrypto/claude-codex-review),
+[ARIS](https://github.com/wanshuiyin/Auto-claude-code-research-in-sleep) and
+[LLM Council](https://github.com/karpathy/llm-council).
 
 [MIT license](LICENSE)

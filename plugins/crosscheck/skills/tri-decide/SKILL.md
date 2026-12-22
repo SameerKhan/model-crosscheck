@@ -133,9 +133,11 @@ Run the gate check again. Write the record in the run folder:
 5. Who changed their mind in step 4, and over what.
 6. A recommendation, saying which option is Claude's. Check that one hardest:
    Claude wrote it and ran the comparison.
-7. A revisit trigger: something observable ("a second customer asks for X"),
+7. The first step: the smallest thing to do now that would show the bet is
+   wrong, before the expensive part starts.
+8. A revisit trigger: something observable ("a second customer asks for X"),
    never only a date.
-8. The models and efforts used, and any leg missing or retried.
+9. The models and efforts used, and any leg missing or retried.
 
 Show it to the user and ask for their ruling and where to save it: the
 repo's own place for decision records if it has one. Add their choice and

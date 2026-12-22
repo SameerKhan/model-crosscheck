@@ -56,6 +56,27 @@ at the repository root has the release-by-release history.
   citation, or a standing-risks list full of backticked command names
   would execute locally and send its output to the vendor (2.15.1).
 
+- **The reach pass (3.1.0).** Reviewers told to look for "correctness,
+  security, data loss" kept missing the same kinds of bug: valid users locked
+  out, promises the code does not keep, work repeated on every request. A
+  small test used ten pull requests from the public
+  [Cross-Review Bench](https://github.com/lploc94/cross-review-bench), picked
+  because Codex had missed a bug in eight of them there (the other two have
+  no planted bug). Of 14 known bugs the built-in review found 13, the same
+  13 when run twice, and the reach pass found all 14. It also found real bugs
+  outside the answer key. The prompt was written after seeing which bugs had
+  been missed, so read this as a sign, not a measurement.
+- **At most eight findings in full.** The first version of that prompt wrote
+  about 1,700 words a change. With the limit it wrote about 460 and still
+  found all 14.
+- **Doubt is labelled, not hidden.** A prompt that says to drop uncertain
+  findings loses real ones. ASSUMED names what to look up instead.
+- **Different models beat the same model twice.** In that benchmark's
+  published runs, on 120 known bugs in real open-source projects, one Codex
+  run found 50%, two Codex runs 57%, Codex and Claude 72%, all three 80%.
+  Compare the numbers with each other only: the list of known bugs was partly
+  built from what these reviewers found.
+
 ## Decision skills
 
 - **The source, never the vote.** All three legs read the same pricing

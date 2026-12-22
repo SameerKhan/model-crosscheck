@@ -144,6 +144,11 @@ to grade or label a point.
   Gemini is the one missing.
 - **Cap: 3 complete rounds.** Points still open then go to the user as named
   decisions: who holds what, and a recommendation. Never fake consensus.
+- **Going in circles: stop early.** When every open BLOCKER in a round
+  repeats a point the ledger already answered, with no new evidence, another
+  round will not settle it. Take those points to the user now, as at the cap.
+  When the new BLOCKERs are all about parts the goal does not need, offer to
+  cut those parts instead of guarding them.
 - **A ruling round** is the one exception to the cap. When the user rules
   differently from a default the critics reviewed, the ruling goes into the
   plan and to every critic, both lenses, as one full round. It cancels each

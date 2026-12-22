@@ -83,6 +83,7 @@ they all start together:
 | Pass | When | Leg | `<name>` | Parts for `join.sh` | Receipt file | `--verdict` |
 |---|---|---|---|---|---|---|
 | Built-in | always, except documents | Codex | `builtin` | none | none | none |
+| Reach | the change holds code, unless it is small (under about 50 changed lines, in one area) and touches no shared interface, stored data, login, permission or payment | Codex | `reach` | `<prompts>/review-reach.md` `sr-codex.md` `@review.patch` | none | `CLEAN\|FINDINGS` |
 | Baseline | tri only, always | Gemini | `gemini` | `gemini.head.md` `sr-gemini.md` | `review.patch.receipt` | `CLEAN\|FINDINGS` |
 | Walkthrough | the change touches a playbook, prompt, plan, doc or config; always for documents | Codex | `walk` | `<prompts>/review-walkthrough.md` `sr-codex.md` `@review.patch` | none | `CLEAN\|FINDINGS` |
 | Operations | the change gets executed: runbook, migration, CI, infrastructure, deploy or other script | Codex | `ops` | `<prompts>/review-operations.md` `sr-codex.md` `@review.patch` | none | `AUTHORIZE\|DO-NOT-AUTHORIZE` |
@@ -107,7 +108,8 @@ input, which is why the launcher's sandbox is not optional.
 
 Write them to `<run folder>/private/claude.md` first. A list written after
 reading the others can only echo them. Same question (correctness, security,
-data loss), same grades. The main loop writes it, or subagents pinned per
+data loss), then, for code, the five questions in `<prompts>/review-reach.md`;
+same grades. The main loop writes it, or subagents pinned per
 gate.md. `/code-review` may run as an extra finder; check each of its
 findings against the code before it enters the file. With an approved plan,
 also check that the change does what the plan says, no more and no less.
@@ -146,13 +148,16 @@ code may run in the repo.
    is void: say so and start again.
 3. **Verify every finding against what was reviewed**, agreed ones included:
    agreement sets the order, not the truth. Mark each CONFIRMED or REJECTED
-   with the reason. Use the base commit only to decide PRE-EXISTING.
+   with the reason. For one marked ASSUMED, look up the part it names first.
+   Use the base commit only to decide PRE-EXISTING.
 4. **Merge duplicates** by file, line and issue, and give each finding one ID
    (F1, F2, ...) that the rebuttals, the report and the confirming pass keep.
    Then rank: found by every
    leg, by two, by one. Agreement counts for most between legs that were
    asked different questions; legs that shared a prompt share its blind
    spots, and silence from all of them on a topic usually means nobody asked.
+   Gemini reads only the files in the diff, so its silence says nothing about
+   the rest of the repository.
 5. **OWNER-DECISION:** if confirmed, it goes to the user as a decision.
 6. **Standing risks:** a match Claude proposes for a leg's finding goes
    through step 6 as a grade dispute.

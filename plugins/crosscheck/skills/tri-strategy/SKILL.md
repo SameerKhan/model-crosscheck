@@ -163,8 +163,10 @@ Run the gate check again. Write the memo in the run folder:
 6. What changed in step 4.
 7. A recommendation, saying which case Claude wrote and that Claude also
    built the pack. Check that case hardest.
-8. A revisit trigger: a metric, a threshold, and who would notice.
-9. The models and efforts, the lens assignment, any leg missing.
+8. The first step: the smallest thing to do now that would show the bet is
+   wrong, before the expensive part starts.
+9. A revisit trigger: a metric, a threshold, and who would notice.
+10. The models and efforts, the lens assignment, any leg missing.
 
 Say what is out of scope: the user's conviction, morale, investors, appetite
 for risk. The models cannot see these, and they often decide the matter.

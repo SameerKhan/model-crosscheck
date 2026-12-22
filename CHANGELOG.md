@@ -5,6 +5,27 @@ Dates are commit dates. Every entry since 1.2.1 was itself reviewed with
 `/tri-review` before it shipped; the findings that changed the release are
 noted where they mattered.
 
+## 3.1.0 (2026-12-22)
+
+Better questions, learned from reading similar projects (README, "Thanks").
+
+- **Reviews: a new Codex pass, "reach".** It looks past the changed lines: who
+  else uses this, who loses something that worked, whether the code keeps its
+  promises, what happens on a retry or a failure, and what it costs. It runs on
+  code changes that are not small and low-risk. The small test behind it is in
+  `WHY.md`.
+- **Review findings** now name what triggers them and say CHECKED or ASSUMED.
+  Unsure findings are labelled, not dropped.
+- **Text inside a change** that tries to give the reviewer orders is reported,
+  not followed.
+- **Plans:** critics also imagine the plan was built and failed, and say why. A
+  round that only repeats settled points ends the loop early, with the choice
+  to cut scope.
+- **Decisions and strategy:** each model is asked what every option leaves out,
+  and the record names the smallest first step that would test the choice.
+- **Research:** Claude checks that each quoted line is on the saved page before
+  the auditors start.
+
 ## 3.0.0 (2026-12-22)
 
 Latest models, a choice before each run, and the risky steps moved from

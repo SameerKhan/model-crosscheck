@@ -30,11 +30,14 @@ You get one list of problems, each checked against the code.
 
 1. Every model reviews the same frozen copy of the change. Claude writes down
    its own findings before it opens anyone else's.
-2. Changes to instructions, docs or settings get an extra pass that follows
+2. Code changes, unless small and low-risk, get a second Codex pass that looks
+   past the changed lines: who else uses this, who loses something that worked,
+   and what happens on a retry or a failure.
+3. Changes to instructions, docs or settings get an extra pass that follows
    them step by step. Changes that get run, such as deploy scripts, get an
    extra pass on what could go wrong when they do.
-3. Claude checks every finding, including the ones everyone agreed on.
-4. If Claude rejects a finding, the model that raised it gets one chance to
+4. Claude checks every finding, including the ones everyone agreed on.
+5. If Claude rejects a finding, the model that raised it gets one chance to
    defend it.
 
 The report grades each finding **BLOCKER**, **SHOULD** or **NIT**, and tags who
