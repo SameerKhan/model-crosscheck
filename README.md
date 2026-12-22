@@ -112,7 +112,8 @@ benchmark, on 120 known bugs in real open-source projects:
   <img alt="Share of 120 known bugs found: Codex once 50%, Codex twice 57%, Codex and Claude 72%, Codex, Claude and Gemini 80%." src="docs/images/bench-light.svg" width="100%">
 </picture>
 
-Asking the same model twice added 7 points. Asking a rival added 22.
+Asking the same model twice helped a little. Asking a rival instead added three
+times as much.
 
 Those runs used slightly older models and that project's own prompts, not
 these commands. The same test also found that a second reviewer did not help an

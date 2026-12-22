@@ -93,9 +93,13 @@ def pen(who, x, y, w, h, color, width=2.4, cls="", style="", room=None):
                    f'stroke-width="{width}" stroke-linecap="round" stroke-linejoin="round"/>' for d in ds)
 
 
-def tag(who, x, y, t, on=True):
+def tag(who, x, y, t, delay=None, on=True):
     """The small version of a mark, used beside a finding."""
-    return pen(who, x, y - (5 if who == "codex" else 0), 13, 11, t[who] if on else t["line"], 2.1 if on else 1.5)
+    y -= 5 if who == "codex" else 0
+    out = pen(who, x, y, 13, 11, t["line"], 1.5)
+    if on:
+        out += pen(who, x, y, 13, 11, t[who], 2.1, *(("", "") if delay is None else ("m", f"animation-delay:{delay:.2f}s")))
+    return out
 
 
 CODE = [
@@ -113,12 +117,14 @@ FOUND = [  # line, first column, length, who, finding
     (4, 4, 21, ["codex", "gemini"], ["Never saved, so it can", "be refunded twice"], "Two found it"),
     (2, 5, 17, ["claude"], ["Crashes when there", "is no such order"], "One found it"),
 ]
+# When each mark is drawn: one reviewer at a time, down the page. Only the marks
+# move. The words are always there, so a picture that never plays still reads.
+MARKS = [(who, line) for who in WHO for line, _, _, by, _, _ in sorted(FOUND) if who in by]
+DELAY = {m: .4 + .32 * i for i, m in enumerate(MARKS)}
 CSS = """<style>
 .m{stroke-dasharray:1;animation:draw .55s cubic-bezier(.3,0,.2,1) backwards}
-.f{animation:show .6s cubic-bezier(.16,1,.3,1) backwards}
 @keyframes draw{from{stroke-dashoffset:1;stroke-opacity:0}1%{stroke-opacity:1}to{stroke-dashoffset:0}}
-@keyframes show{from{opacity:0;transform:translateY(8px)}}
-@media (prefers-reduced-motion:reduce){.m,.f{animation:none}}
+@media (prefers-reduced-motion:reduce){.m{animation:none}}
 </style>"""
 
 
@@ -142,28 +148,26 @@ def code_card(x, y, w, size, pitch, pad, t, F, numbers=True, motion=True):
             lead = len(s) - len(s.lstrip())
             out.append(F["mono"].draw(left + ch * (at + lead), base(i), s.strip(), size, t[kind]))
             at += len(s)
-    order = 0
-    for who in WHO:  # one reviewer at a time
+    for who in WHO:
         for line, col, n, by, _, _ in sorted(FOUND):
             if who in by:
-                style = f"animation-delay:{.4 + order * .32:.2f}s" if motion else ""
+                style = f"animation-delay:{DELAY[who, line]:.2f}s" if motion else ""
                 out.append(pen(who, left + ch * col, base(line) - size * .85, ch * n, size * 1.12, t[who], 2.4,
                                "m" if motion else "", style, ch))
-                order += 1
     return "".join(out), h
 
 
 def rows(x, y, pitch, size, t, F, gap=96, motion=True):
     out = []
-    for i, (_, _, _, by, text, label) in enumerate(FOUND):
+    for i, (line, _, _, by, text, label) in enumerate(FOUND):
         top = y + pitch * i
-        g = "".join(tag(w, x + 7 + 29 * k, top + 6, t, w in by) for k, w in enumerate(WHO))
+        g = "".join(tag(w, x + 7 + 29 * k, top + 6, t, DELAY.get((w, line)) if motion else None, w in by) for k, w in enumerate(WHO))
         for k, s in enumerate(text):
             g += F["bold"].draw(x + gap, top + size + (size * 1.24) * k, s, size, t["ink"])
         g += F["text"].draw(x + gap, top + size + size * 1.24 + size * 1.32, label, size * .86, t["soft"])
         if i:
             g += f'<path d="M{x} {top - pitch * .15:.1f}H{x + 306}" stroke="{t["line"]}"/>'
-        out.append(f'<g class="f" style="animation-delay:{2.4 + i * .2:.2f}s">{g}</g>' if motion else g)
+        out.append(g)
     return "".join(out)
 
 
