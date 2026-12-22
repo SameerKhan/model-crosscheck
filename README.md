@@ -1,7 +1,8 @@
 <h1 align="center">model-crosscheck</h1>
 
 <p align="center">
-  <strong>Get a second and third opinion on your code, plans and decisions,<br>from AI models made by rival companies.</strong>
+  <strong>An LLM council for Claude Code.</strong><br>
+  Multi-model AI review of your code, plans and decisions, by models from rival companies.
 </p>
 
 <p align="center">
@@ -20,9 +21,10 @@ again while checking it. A model from a different company makes different
 mistakes, so it catches things the first one can't see.
 
 This is a free plugin for [Claude Code](https://claude.com/claude-code) with
-seven commands. Each one gives the same work to Claude and OpenAI's Codex, and
-the `tri` commands add Google's Gemini. Claude then checks what they found and
-gives you one answer.
+seven commands. Think of it as an LLM council for your work: Claude and OpenAI's
+Codex each look at it separately, and the `tri` commands add Google's Gemini.
+Claude then checks what they found and gives you one report. Where they still
+disagree, you see both sides.
 
 ## Install
 
@@ -117,7 +119,8 @@ stops and tells you to run `/model opus` and `/effort high`.
   keys, and a hit stops it until you have looked. Files a model opens by itself
   are not scanned, so keep secrets out of your repo.
 - **Codex and Gemini run read-only,** without your connected apps. Codex can
-  still read any file your user account can.
+  still read any file your user account can. Gemini is blocked from the usual
+  password and key files, but may be able to read others.
 - **`/tri-strategy` shows you the business figures and quotes** it wants to
   send, and waits for your yes.
 
@@ -147,12 +150,13 @@ ChatGPT and Google limits. Skip it when:
 <br>
 
 ```bash
-git clone https://github.com/SameerKhan/model-crosscheck
+[ -d model-crosscheck ] || git clone https://github.com/SameerKhan/model-crosscheck
 bash model-crosscheck/plugins/crosscheck/crosscheck-shared/bin/preflight.sh codex=gpt-6.3-astra:high gemini=gemini-4-neon-high
 ```
 
 For the `dual` commands only, leave out the `gemini=` part. If your Google plan
-does not list Carbon or Neon, pick Helium.
+does not list Carbon or Neon, use
+`gemini=gemini-helium-high`.
 
 </details>
 
