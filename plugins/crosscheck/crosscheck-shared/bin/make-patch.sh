@@ -42,8 +42,8 @@ case "$mode" in
   uncommitted)
     git ls-files -z --others --exclude-standard -- ':/' > "$list" || die "git ls-files failed"
     new=$(lines < "$list"); count=$(printf '%s' "$new" | grep -a -c '' || true)
-    git diff -z --name-only HEAD >> "$list" || die "git diff failed"
-    named=$(lines < "$list" | risky_names)
+    { git diff -z --name-only HEAD && git diff -z --cached --name-only HEAD; } >> "$list" || die "git diff failed"
+    named=$(lines < "$list" | risky_names | sort -u)
     code=$(sha "$list") || die "cannot hash the file list"; code="${code%"${code#????????????}"}"
     [ -z "$new" ] || { echo "UNTRACKED ($count):"; printf '%s\n' "$new"; }
     if [ -n "$named" ] || [ "$count" -gt 20 ]; then
@@ -62,7 +62,8 @@ case "$mode" in
     if ! git diff --cached --quiet HEAD && ! git diff --quiet; then
       # shellcheck disable=SC2086
       git $D --cached HEAD > "$out.staged" || die "git diff failed"
-      echo "STAGED: $out.staged (scan this too)"
+      staged=$(sha "$out.staged") || die "cannot hash the staged text"
+      echo "STAGED: $staged"; echo "STAGED-FILE: $out.staged"
     fi ;;
   docs)
     [ "$#" -gt 0 ] || die "docs mode needs file names"
@@ -70,6 +71,9 @@ case "$mode" in
     for f in "$@"; do
       case "/$f/" in //*|*/../*) die "not a path inside the docs folder: $f" ;; esac
       [ -f "$f" ] || die "no such file: $f"
+      [ -s "$f" ] || die "empty document: $f"
+      real=$(cd "$(dirname -- "$f")" && pwd -P) && [ ! -L "$f" ] || die "a link, not a document: $f"
+      case "$real/" in "$root"/*) ;; *) die "outside the docs folder: $f" ;; esac
       # Fixed labels: a plain diff -u stamps /dev/null's changing timestamp.
       diff -u --label /dev/null --label "$f" -- /dev/null "$f" >> "$tmp"; [ $? -le 1 ] || die "diff failed on $f"
     done ;;
@@ -80,6 +84,13 @@ case "$mode" in
     # its data is. New objects go to a temporary store, not the user's repo.
     common=$(git --git-dir="$gd" rev-parse --git-common-dir) || die "bad git dir"
     common=$(cd "$gd" && cd "$common" && pwd -P) && mkdir "$obj" || die "bad git dir"
+    # A .gitattributes from the pass must not start one of the user's filters.
+    n=0
+    while IFS= read -r key; do
+      case "$key" in *.required) val=false ;; *) val="" ;; esac
+      export "GIT_CONFIG_KEY_$n=$key" "GIT_CONFIG_VALUE_$n=$val"; n=$((n + 1))
+    done < <(git --git-dir="$gd" config --name-only --get-regexp '^filter\..*\.(clean|smudge|process|required)$' | sort -u)
+    export GIT_CONFIG_COUNT="$n"
     export GIT_OBJECT_DIRECTORY="$obj" GIT_ALTERNATE_OBJECT_DIRECTORIES="$common/objects" GIT_INDEX_FILE="$idx"
     g() { git --git-dir="$gd" --work-tree="$root" -c core.fsmonitor=false -c core.hooksPath=/dev/null "$@"; }
     g read-tree "$base" && g add -A || die "git add failed"
@@ -88,7 +99,7 @@ case "$mode" in
   *) die "unknown mode $mode" ;;
 esac
 if [ "$mode" = docs ]; then files=$#; [ -s "$tmp" ] || files=0; else files=$(grep -a -c '^diff --git ' "$tmp" || true); fi
-[ "$files" -gt 0 ] || { echo "PATCH: EMPTY (nothing to review)"; exit 4; }
+[ "$files" -gt 0 ] || { rm -f "$out.staged"; echo "PATCH: EMPTY (nothing to review)"; exit 4; }
 digest=$(sha "$tmp") || die "cannot hash the patch"
 mv -f "$tmp" "$out" || die "cannot write $out"
 echo "FILES: $files"

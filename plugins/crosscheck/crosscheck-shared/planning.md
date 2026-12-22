@@ -104,8 +104,8 @@ that damage production. Every lens runs in every round: a fix for one can
 open a hole in the other.
 
 After the last pass returns, run
-`freeze.sh --check "<run folder>/plan-v<V>-a<K>.md" "<repo root>" "<base>"`.
-Anything but `FREEZE: UNCHANGED` voids the round.
+`freeze.sh --check "<run folder>/plan-v<V>-a<K>.md" "<repo root>" "<base>"`
+(no repo: without the last two). Anything but `FREEZE: UNCHANGED` voids the round.
 
 ## 3. Adjudicate
 
@@ -171,8 +171,16 @@ risk; each OWNER-DECISION and its ruling; each `UNREVIEWED`,
 No code before the user approves, and no approval while an OWNER-DECISION, a
 resource owner's gate or a ruling round is open. The plan shown must be the
 last frozen version, word for word, or have each later change marked
-`UNREVIEWED`. On approval, freeze exactly what was approved (if the user
-approves a changed plan later, use `plan-approved-2.md`, and so on):
+`UNREVIEWED`. On approval, keep exactly what was approved.
+`plan-approved.md` is always the plan now in force: if the user later approves
+a changed one, first rename the old file and its `.sha256` to
+`plan-superseded-<n>.md`. Approved as last reviewed:
+
+```bash
+cp "<run folder>/plan-v<V>-a<K>.md" "<run folder>/plan-approved.md" && cp "<run folder>/plan-v<V>-a<K>.md.sha256" "<run folder>/plan-approved.md.sha256"
+```
+
+Approved with later changes:
 
 ```bash
 bash "<shared dir>/bin/freeze.sh" "<run folder>/plan.md" "<run folder>/plan-approved.md"

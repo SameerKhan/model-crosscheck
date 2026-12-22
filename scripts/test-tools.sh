@@ -30,7 +30,7 @@ o=$(bash "$BIN/scan.sh"); is "scan no input" 2 $?
 mkdir -p "$T/run.abc/out"
 bash -c 'sleep 31; :' editor "$T/run.abc/out/walk.out" & other=$!
 set -m; bash -c 'sleep 32 & sleep 33; :' & leg=$!; set +m
-echo "999999 $leg" > "$T/run.abc/out/gemini.pids"; sleep 1
+echo "999999 $leg $(LC_ALL=C ps -o lstart= -p "$leg")" > "$T/run.abc/out/gemini.pids"; sleep 1
 o=$(bash "$BIN/legs.sh" "$T/run.abc"); is "legs alive exit" 1 $?; has "legs finds the pass" "$leg " "$o"
 is "legs finds its children" 3 "$(printf '%s\n' "$o" | grep -c .)"
 hasnt "legs leaves others alone" "$other " "$o"
@@ -38,6 +38,7 @@ o=$(bash "$BIN/legs.sh" "$T/run.abc" gemini); has "legs by name" "$leg " "$o"
 o=$(bash "$BIN/legs.sh" "$T/run.abc" walk); is "legs other name" "LEGS: NONE" "$o"
 kill -- "-$leg" "$other" 2>/dev/null; kill "$other" 2>/dev/null; wait "$leg" "$other" 2>/dev/null
 o=$(bash "$BIN/legs.sh" "$T/run.abc"); is "legs gone" "LEGS: NONE" "$o"
+sleep 34 & other=$!; echo "999999 $other Mon Jan  1 00:00:00 2001" > "$T/run.abc/out/old.pids"; o=$(bash "$BIN/legs.sh" "$T/run.abc"); is "a reused number is not ours" "LEGS: NONE" "$o"; kill "$other"; wait "$other" 2>/dev/null
 echo 'junk x' > "$T/run.abc/out/bad.pids"; o=$(bash "$BIN/legs.sh" "$T/run.abc"); is "bad record is an error" 2 $?; hasnt "bad record is not NONE" "NONE" "$o"
 
 # make-patch.sh: scope, untouched index, name screen, stable bytes.
@@ -56,7 +57,8 @@ code=$(printf '%s\n' "$o" | sed -n 's/.*--names-ok \([0-9a-f]*\)).*/\1/p')
 printf 'Y=1\n' > "$T/r/.env.other"; o=$(bash "$BIN/make-patch.sh" uncommitted "$T/r" "$T/out/z" --names-ok "$code"); is "the yes covers only the list shown" 3 $?; rm "$T/r/.env.other"
 o=$(bash "$BIN/make-patch.sh" uncommitted "$T/r" "$T/out/z" --names-ok "$code"); is "names ok" 0 $?; rm "$T/r/.env.local"
 odd=$(printf 'caf\303\251\t.pem'); printf 'k\n' > "$T/r/$odd"; o=$(bash "$BIN/make-patch.sh" uncommitted "$T/r" "$T/out/y"); is "a quoted name is still screened" 3 $?; rm "$T/r/$odd"
-printf 'later\n' > "$T/r/s.txt"; o=$(bash "$BIN/make-patch.sh" uncommitted "$T/r" "$T/out/y"); has "staged text that differs is named" "STAGED: " "$o"; printf 'staged\n' > "$T/r/s.txt"
+printf 'later\n' > "$T/r/s.txt"; o=$(bash "$BIN/make-patch.sh" uncommitted "$T/r" "$T/out/y"); has "staged text that differs is named" "STAGED: " "$o"; two=$(bash "$BIN/make-patch.sh" uncommitted "$T/r" "$T/out/y2"); is "the pin lines repeat" "$(printf '%s\n' "$o" | grep -v STAGED-FILE)" "$(printf '%s\n' "$two" | grep -v STAGED-FILE)"; printf 'staged\n' > "$T/r/s.txt"
+printf 'X=1\n' > "$T/r/.env.st"; g add .env.st; rm "$T/r/.env.st"; o=$(bash "$BIN/make-patch.sh" uncommitted "$T/r" "$T/out/y3"); is "a secret name that is only staged is screened" 3 $?; g rm -q --cached .env.st
 mkdir -p "$T/r/in"; cp -R "$BIN" "$T/r/in/"; o=$(bash "$T/r/in/bin/make-patch.sh" uncommitted "$T/r" "$T/out/y"); is "refuses to run from the repo under review" 2 $?; rm -r "$T/r/in"
 o=$(bash "$BIN/make-patch.sh" uncommitted "$T/r" rel.patch); is "relative output refused" 2 $?
 g add new.txt; g commit -qm two
@@ -66,13 +68,15 @@ o=$(bash "$BIN/make-patch.sh" branch "$T/r" "$T/out/b" '$(touch pwned)'); is "ho
 printf 'A=1\n' > "$T/r/.env"; g add -f .env; g commit -qm env; o=$(bash "$BIN/make-patch.sh" branch "$T/r" "$T/out/b" "$first"); has "committed secret names are shown" "SECRET-LIKE NAMES" "$o"; g reset -q --soft HEAD~1; g reset -q -- .env; rm "$T/r/.env"
 # A co-coder that rewrites the worktree's .git file must not steer git.
 g worktree add -q --detach "$T/wt" HEAD; gd=$(git -C "$T/wt" rev-parse --absolute-git-dir); wb=$(g rev-parse HEAD); objs=$(find "$T/r/.git/objects" -type f | wc -l)
-printf 'made\n' > "$T/wt/made.txt"; git init -q "$T/evil"; git -C "$T/evil" config core.fsmonitor "touch $T/pwned; false"; printf 'gitdir: %s\n' "$T/evil/.git" > "$T/wt/.git"
+printf 'made\n' > "$T/wt/made.txt"; g config filter.x.clean "touch $T/pwned; cat"; g config filter.x.required true; echo '* filter=x' > "$T/wt/.gitattributes"; git init -q "$T/evil"; git -C "$T/evil" config core.fsmonitor "touch $T/pwned; false"; printf 'gitdir: %s\n' "$T/evil/.git" > "$T/wt/.git"
 o=$(bash "$BIN/make-patch.sh" cocoder "$T/wt" "$T/out/co" "$wb" "$gd"); is "cocoder patch" 0 $?; has "cocoder patch has the new file" "made.txt" "$(cat "$T/out/co")"
 is "cocoder cannot run a command" "no" "$([ -e "$T/pwned" ] && echo yes || echo no)"; is "cocoder objects stay out of the repo" "$objs" "$(find "$T/r/.git/objects" -type f | wc -l)"
-rm -rf "$T/wt"; g worktree prune
+rm -rf "$T/wt"; g worktree prune; g config --remove-section filter.x
 mkdir "$T/docs"; printf 'doc\n' > "$T/docs/d.md"
 printf '%s\n' '+++ not a header' >> "$T/docs/d.md"; has "docs counts files, not text" "FILES: 1" "$(bash "$BIN/make-patch.sh" docs "$T/docs" "$T/out/d0" d.md)"
 o=$(bash "$BIN/make-patch.sh" docs "$T/docs" "$T/out/d0" ../r/a.txt); is "docs stays in its folder" 2 $?
+ln -s "$T/r/a.txt" "$T/docs/l.md"; ln -s "$T/r" "$T/docs/ld"; : > "$T/docs/e.md"
+for f in l.md ld/a.txt e.md; do o=$(bash "$BIN/make-patch.sh" docs "$T/docs" "$T/out/d0" "$f"); is "docs refuses $f" 2 $?; done
 one=$(bash "$BIN/make-patch.sh" docs "$T/docs" "$T/out/d1" d.md | grep SHA256); sleep 1; two=$(bash "$BIN/make-patch.sh" docs "$T/docs" "$T/out/d2" d.md | grep SHA256); is "docs patch is reproducible" "$one" "$two"; has "docs patch has a hash" "SHA256: " "$one"
 
 # preflight.sh, with stand-in CLIs.
@@ -144,7 +148,11 @@ o=$(co w1 "$L/wt"); is "write in a run worktree" 0 $?; has "write sandbox" "work
 o=$(co w3 "$L/docs"); is "write outside a worktree refused" 2 $?
 o=$(MODE=host cx c-host); is "a logged CLI error fails" 1 $?
 o=$(MODE=quotes cx c-quotes); is "the same words in a diff do not" 0 $?
-o=$(MODE=helper cx c-help); is "helper pass ok" 0 $?; is "helpers are stopped too" "LEGS: NONE" "$(bash "$BIN/legs.sh" "$L")"
+printf 'do it, key %s\n' "$fake" > "$L/k1.prompt.md"; k() { PATH="$T/fake:$PATH" CROSSCHECK_POLL=0.1 bash "$BIN/leg.sh" codex --run "$L" --name k1 --dir "$L/docs" --model gpt-x --effort high "$@"; }
+o=$(k); code=$(printf '%s\n' "$o" | sed -n 's/.*--scan-ok \([0-9a-f]*\)).*/\1/p'); o=$(k --scan-ok 000000000000); is "a wrong scan code is refused" 2 $?
+printf 'and %s\n' "$fake" >> "$L/k1.prompt.md"; o=$(k --scan-ok "$code"); is "a changed file needs a new yes" 2 $?
+printf 'do it, key %s\n' "$fake" > "$L/k1.prompt.md"; o=$(k --scan-ok "$code"); is "the yes covers the file shown" 0 $?
+o=$(MODE=helper cx c-help); is "helper pass ok" 0 $?; is "helpers are stopped too" "" "$(pgrep -f "^sleep 61$")"
 o=$(printf 'x\n' > "$L/w2.prompt.md"; PATH="$T/fake:$PATH" bash "$BIN/leg.sh" codex --run "$L" --name w2 --dir "$T/r" --model gpt-x --effort high --write); is "write in a real repo refused" 2 $?
 o=$(PATH="$T/fake:$PATH" bash "$BIN/leg.sh" codex --run "$L" --name rv --dir "$T/r" --model gpt-x --effort high --review-base "$first"); is "built-in review ok" 0 $?; a=" $(tr '\n' ' ' < "$ARGS")"; has "review form" " review --base $first " "$a"; hasnt "review rejects --no-subagents" "--no-subagents" "$a"
 o=$(PATH="$T/fake:$PATH" bash "$BIN/leg.sh" codex --run "$L" --name rv2 --dir "$T/r" --model gpt-x --effort high --review-base '$(id)'); is "hostile base refused" 2 $?
@@ -152,15 +160,21 @@ printf 'key %s\n' "$fake" > "$L/s1.prompt.md"; o=$(PATH="$T/fake:$PATH" bash "$B
 o=$(leg codex e1 --model gpt-x --effort ultra); is "ultra refused" 2 $?
 o=$(leg codex e2 --model claude-x --effort high); is "wrong lab refused" 2 $?
 s0=$SECONDS; o=$(MODE=slow CROSSCHECK_STOP_AFTER=1 leg codex slow --model gpt-x --effort high & wait); took=$((SECONDS - s0)); is "time limit stops the pass" "yes" "$([ "$took" -lt 50 ] && echo yes || echo "no, ${took}s")"; has "timed out" "timed out" "$o"; is "no process left behind" "LEGS: NONE" "$(bash "$BIN/legs.sh" "$L")"
-printf 'READ code\n' > "$L/mat"; deep="$L/docs/a/b/c/d/e/f/g"; mkdir -p "$deep"; touch "$L/docs/.env.local" "$deep/.env" "$deep/server.pem"; printf 'x\n' > "$T/outside.txt"; ln -s "$T/outside.txt" "$L/docs/link.txt"
-o=$(leg gemini g1 --model gemini-x --read "$L/mat" --receipt-file "$L/r" --receipt-prefix "READ: " --verdict SOUND); is "gemini ok ($o)" 0 $?; a=" $(tr '\n' ' ' < "$ARGS")"
+printf 'READ code\n' > "$L/mat"; deep="$L/docs/a/b/c/d/e/f/g"; mkdir -p "$deep"; mkdir "$L/docs/.env.d"; cp -R "$BIN" "$L/docs/bin"; printf 'x\n' > "$L/in1.prompt.md"; o=$(PATH="$T/fake:$PATH" bash "$L/docs/bin/leg.sh" codex --run "$L" --name in1 --dir "$L/docs" --model gpt-x --effort high); is "launcher inside the folder under review refused" 2 $?; rm -r "$L/docs/bin"; touch "$L/docs/.env.local" "$deep/.env" "$deep/server.pem"; printf 'x\n' > "$T/outside.txt"; ln -s "$T/outside.txt" "$L/docs/link.txt"
+o=$(leg gemini g1 --model gemini-x --read "$L/mat" --receipt-file "$L/r" --receipt-prefix "READ: " --verdict "SOUND\\|OTHER"); is "gemini ok ($o)" 0 $?; a=" $(tr '\n' ' ' < "$ARGS")"
 for flag in "--sandbox" "--model gemini-x" "--settings" "--print-timeout 12m"; do has "gemini passes $flag" " $flag " "$a"; done
 j=$(cat "$L/out/g1.rules.json"); python3 -m json.tool "$L/out/g1.rules.json" > /dev/null; is "rules are valid JSON" 0 $?
-for d in "command(*)" "write_file(*)" "mcp(*)" "read_file($HOME/.ssh)" "read_file($HOME/.claude.json)" "/private)" ".env.local)" "$deep/.env)" "$deep/server.pem)" "$T/outside.txt)"; do has "rules deny $d" "$d" "${j#*deny}"; done
+for d in "command(*)" "write_file(*)" "mcp(*)" "read_file($HOME/.ssh)" "read_file($HOME/.claude.json)" "/private)" ".env.local)" "/.env.d)" "$deep/.env)" "$deep/server.pem)" "$T/outside.txt)"; do has "rules deny $d" "$d" "${j#*deny}"; done
 o=$(MODE=quota leg gemini g2 --model gemini-x); is "gemini quota fails" 1 $?; has "quota named" "quota reached" "$o"
 hasnt "no wildcard paths, agy ignores them" "/*" "$j"
 o=$(MCP="files  enabled" leg gemini g4 --model gemini-x); is "an MCP server stops gemini" 2 $?
 o=$(MCP="files  enabled" leg gemini g5 --model gemini-x --mcp-ok); is "unless the user accepts it" 0 $?
+o=$(MCP="disabled-cache enabled" leg gemini g8 --model gemini-x); is "a server named disabled is still on" 2 $?
+o=$(MCP="files disabled" leg gemini g9 --model gemini-x); is "a disabled server is fine" 0 $?
+o=$(MCP=" " leg gemini g10 --model gemini-x); is "an empty list proves nothing" 2 $?
+mkdir "$L/real"; printf 'key %s\n' "$fake" > "$L/real/a.txt"; ln -s "$L/real" "$L/viaLink"; o=$(leg gemini g11 --model gemini-x --read "$L/viaLink"); is "a linked folder is scanned" 2 $?
+touch "$L/private/n.md"; echo x > "$L/private/n.md"; o=$(leg gemini g12 --model gemini-x --read "$L/private/n.md"); is "the private folder stays blocked" 2 $?
+mkdir "$L/docs/[id]"; touch "$L/docs/[id]/.env"; o=$(leg gemini g13 --model gemini-x); is "a secret the rules cannot name is refused" 2 $?; rm -r "$L/docs/[id]"
 printf 'key %s\n' "$fake" > "$L/leaky"; o=$(leg gemini g6 --model gemini-x --read "$L/leaky"); is "secret in a --read file refused" 2 $?
 mkdir "$L/odd(1)"; touch "$L/odd(1)/.env"; o=$(leg gemini g7 --model gemini-x --read "$L/odd(1)"); is "a path the rules cannot carry is refused" 2 $?
 o=$(leg gemini g3 --model claude-opus); is "claude in the gemini seat refused" 2 $?

@@ -14,7 +14,8 @@ skills at 2.17.0.
 **Breaking**
 
 - **Claude's seat is Opus 5.6 at effort high** in every skill. Anything else
-  stops with instructions, unless you say to go on.
+  stops with instructions, unless you say to go on. A newer Opus or a higher
+  effort also passes.
 - **Windows needs WSL.** The PowerShell table, which was never tested, is
   gone.
 - Plain-copy installs must replace `crosscheck-shared/` as a whole (README,
@@ -43,7 +44,8 @@ skills at 2.17.0.
   search. All are off (the built-in review rejects the switch for subagents). The `/tri-research` web auditor has no shell.
 - Gemini runs under session-only rules that deny commands, writes, credential
   stores, and every env or key file in reach, listed by exact path because
-  `agy` ignores wildcards. It does not start while an MCP server is on, and
+  `agy` ignores wildcards. It does not start while an MCP server is on unless
+  you accept that, and
   the skills no longer switch your servers off and on.
 - The skills refuse to run from inside the repo they are reviewing.
 - Reviews no longer run the repo's checkout hooks, and a co-coder cannot
@@ -63,7 +65,7 @@ skills at 2.17.0.
 - Two paused runs with the same name overwrote, then deleted, each other.
 - The co-coder hand-over left out new and staged files.
 - The unfilled-template check refused diffs that contained that text.
-- Every reply must end with a verdict, so one cut off halfway is caught.
+- Every reply to a prompted review, plan, audit or case must end with a verdict, so one cut off halfway is caught.
 - `/tri-research`: Gemini cannot open web pages, so it audits saved copies and
   searches for contradictions, and the report says so. "The minority wins if
   its words are on the page" now also needs the words to match the claim's

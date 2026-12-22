@@ -367,7 +367,8 @@ up immediately, restart Claude Code.)
 
 ```bash
 [ -d model-crosscheck ] || git clone https://github.com/SameerKhan/model-crosscheck
-mkdir -p ~/.claude/skills &&
+git -C model-crosscheck pull --ff-only &&
+mkdir -p ~/.claude/skills && rm -rf ~/.claude/crosscheck-shared.new &&
 cp -r model-crosscheck/plugins/crosscheck/skills/* ~/.claude/skills/ &&
 cp -r model-crosscheck/plugins/crosscheck/crosscheck-shared ~/.claude/crosscheck-shared.new &&
 rm -rf ~/.claude/crosscheck-shared &&

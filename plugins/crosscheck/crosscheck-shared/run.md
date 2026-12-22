@@ -4,7 +4,8 @@
 
 The mechanical safety steps are scripts in `<shared dir>/bin/`, so a flag or
 a check cannot be forgotten. Call them with `bash "<shared dir>/bin/<name>"`.
-Each prints a short status and explains itself in its header.
+Each prints a short status and explains itself in its header. A bare script
+name in running text, such as `freeze.sh --check`, stands for that full form.
 
 | Script | Does |
 |---|---|
@@ -99,7 +100,8 @@ Never run short-handed under the full name.
    - `--receipt-file` and `--receipt-prefix`: the reply must open with the
      prefix plus that file's first line. Leave both out when the prompt asks
      for no receipt, and the prefix out when the file holds the whole line.
-   - `--verdict`: the verdicts that prompt allows, split by `|`.
+   - `--verdict`: the verdicts that prompt allows, split by `|`
+     (`\|` in the tables is only Markdown).
    - `--read` is Gemini only; repeat it for each file.
    - Limits are 30 minutes for Codex (45 at `xhigh` or `max`) and
      `--limit` for Gemini: 8 for a review or rebuttal, 25 for a plan
@@ -128,8 +130,9 @@ bash "<shared dir>/bin/scan.sh" "<file>" "<file>"
 
 - `CLEAN`: go on.
 - `HIT`: stop before any leg. Show the user the printed file, line and
-  pattern number, never the text. If they say it is a fixture, go on, adding
-  `--scan-ok` to that launch, and say so in the report. If it is real, it is
+  pattern number, never the text. If they say it is a fixture, go on, and say so in the report.
+  `leg.sh` lists the hits again and prints a code for those exact files: add
+  `--scan-ok <code>` only when the user has seen every hit it lists. If it is real, it is
   removed **from the source** and the run starts again: the built-in Codex
   review reads the repo itself, so a redacted patch would hide nothing.
 - `ERROR`: nothing was proved. Fix it; never go on.
@@ -155,7 +158,9 @@ voids the round: say so and start again on the new state.
    For a co-coder's `wt`, only after its changes are applied or the user
    drops them.
    Then `git -C "<repo root>" worktree list` must not show the run folder.
-   If it does, say so and stop here.
+   If it does (a co-coder can break its own `.git` file), `rm -rf` that one
+   directory, run `git -C "<repo root>" worktree prune`, and look again. Still
+   listed: say so and stop here.
 3. `rm -rf "<run folder>" && test ! -e "<run folder>" && echo GONE`. No
    `GONE`: report it.
 
@@ -176,11 +181,13 @@ To keep part of a run for later, or write the user's run log, read
   and what was changed to fix it), and join `<prompts>/review-confirm.md`
   `@findings.md` `sr-codex.md` `@review.patch` as `confirm` for Codex
   (`--verdict "CLOSED|OPEN"`): never Claude, who wrote the fix. With no
-  Codex, Gemini does it: join `ops-gemini.head.md` (reviewing.md)
+  Codex, Gemini does it: join `ops-gemini.head.md` (reviewing.md, step 2; fill
+  it now if the operations pass did not run)
   `<prompts>/review-confirm.md` `@findings.md` `sr-gemini.md`, with `--read`
   and the receipt file for the patch. Run the full skill again
   when the fix touches auth, billing, permissions, secrets, production data
   or rollout, or changed more than the findings asked for.
 - **Every report and subagent reply ends with an "Issues:" line**: broken
-  tool, denied command, missing file, failed login, or "none". Never work
+  tool, denied command, missing file, failed login, or "none". Only a waiver
+  block comes after it. Never work
   around a denial.

@@ -14,11 +14,10 @@ the user its path and that it is theirs to delete. `<slug>` is a short name
 for the run in lower-case letters, digits and dashes.
 
 ```bash
-umask 077 && P=$(mktemp -d "<paused dir>/<slug>.XXXXXX") && cp "<run folder>/plan.md" "$P/" && for f in ledger.md plan-approved.md plan-approved.md.sha256; do if [ -e "<run folder>/$f" ]; then cp "<run folder>/$f" "$P/" || exit 1; fi; done && echo "PAUSED: $P"
+umask 077 && ! git -C "<paused dir>" rev-parse --is-inside-work-tree 2>/dev/null && P=$(mktemp -d "<paused dir>/<slug>.XXXXXX") && cp "<run folder>/plan.md" "$P/" && for f in ledger.md plan-approved.md plan-approved.md.sha256; do if [ -e "<run folder>/$f" ]; then cp "<run folder>/$f" "$P/" || { rm -rf "$P"; exit 1; }; fi; done && echo "PAUSED: $P"
 ```
 
-No `PAUSED:` line: the copy failed. Keep the run folder and delete the partial
-copy. The printed path is
+No `PAUSED:` line: the copy failed. Keep the run folder. The printed path is
 this run's own, so two runs with one slug cannot mix. Write `state.md` beside
 the plan, one line: skill, date, plan version, next attempt number, complete
 rounds, the options in use, open BLOCKER and SHOULD counts, why it paused,

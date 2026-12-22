@@ -63,7 +63,7 @@ try:
     text = ", ".join(f"{int(v[0] * 100)}% of the {k} limit left" for k, v in left.items())
 except Exception:
     print(f"GEMINI: WARN {seat}, quota unknown ({agy})"); sys.exit(0)
-if used: print(f"GEMINI: STOP quota used up until {max(used)} (all Gemini models share it)"); sys.exit(1)
+if used: print(f"GEMINI: STOP 1% or less of the quota left until {max(used)} (all Gemini models share it)"); sys.exit(1)
 print("GEMINI:", "WARN low quota," if low[0] < 0.15 else "OK", f"{seat}, {text}, resets {low[1]} ({agy})")' "$seat" "$agy" || bad=1 ;;
     *) echo "PREFLIGHT: STOP unknown argument $arg"; bad=1 ;;
   esac

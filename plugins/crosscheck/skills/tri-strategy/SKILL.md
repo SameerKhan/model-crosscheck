@@ -79,7 +79,7 @@ Write `<run folder>/pack.src.md`. First line `# <title>`. Then:
 
 **One yes before anything leaves.** Show the user the list of figures and
 quotes in the pack, name the companies that will receive them in this run,
-and wait. Remove what they refuse. Nobody to ask: leave out every first-party figure
+add that Gemini has web search that cannot be turned off, and wait. Remove what they refuse. Nobody to ask: leave out every first-party figure
 and quote, ratios and ranges too, and say so in the memo. If too little is
 left to argue from, stop.
 

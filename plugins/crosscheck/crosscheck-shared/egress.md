@@ -44,14 +44,16 @@ removed.
   outgoing file before any leg starts.
 - Untracked files: `make-patch.sh` lists their names before reading any of
   them, and stops for the user's yes when a name looks secret or there are
-  more than 20. Show the user the list before any leg starts.
+  more than 20. That yes is for samples such as `.env.example`; a real env or
+  key file is taken out of the change instead, never sent. Show the user the list before any leg starts.
 - Revenue, customer counts and quotes: only the exact figures and quotes the
   user approved for this run. A figure found later needs its own yes: show the
   new value and wait, or leave it out. Nobody to ask: no first-party figure,
   ratio or range leaves the machine.
 - First-party rows (billing, a production database, analytics, a support
   inbox, anything carrying customer data) never go to a web-enabled leg
-  (/tri-research).
+  (/tri-research). Gemini always has web search, so when figures or quotes go
+  to it, say that in the question: a search could carry them.
 
 ## Names of other private repos
 

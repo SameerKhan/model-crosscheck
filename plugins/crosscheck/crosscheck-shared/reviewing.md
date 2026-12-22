@@ -7,7 +7,8 @@ skips. A tri run the user started without Gemini follows the dual form.
 
 1. Gate check (gate.md). Stop if `<shared dir>` is inside the repo (run.md).
 2. Preflight on the defaults, then the menu or the stated choices
-   (options.md). If the choice differs, run the preflight again on it.
+   (options.md). If the choice comes from the repository's own files, find the
+   trunk first (step 1) and read the line there when this change edits it.
 3. Make the run folder (run.md).
 4. Documents the user names outside any git repo: **document mode** (step 1,
    last bullet). Otherwise `<repo root>` is what
@@ -21,11 +22,12 @@ or AGENTS.md names; if they disagree, stop and ask. If neither names one, run
 `git -C "<repo root>" ls-remote --symref origin HEAD` and take the branch from
 its `ref: refs/heads/<name>` line, not the cached `origin/HEAD`, which can be
 years stale. Check the name's characters (run.md, "Untrusted names") and
-refuse one that starts with `-`. If this change edits the line that names the
-trunk, use the server's answer. Then:
+refuse one that starts with `-`. A branch could name itself as the
+trunk, so if the named one is not the server's default branch, read the line in
+the server's default branch: only what it says there counts. Then:
 
 ```bash
-git check-ref-format --branch "<trunk>" && git -C "<repo root>" fetch origin "refs/heads/<trunk>:refs/remotes/origin/<trunk>" && git -C "<repo root>" rev-parse --verify "origin/<trunk>"
+git check-ref-format --branch "<trunk>" && git -C "<repo root>" fetch origin "+refs/heads/<trunk>:refs/remotes/origin/<trunk>" && git -C "<repo root>" rev-parse --verify "origin/<trunk>"
 ```
 
 No trunk, or the fetch fails: stop and ask. Then look at
@@ -68,9 +70,10 @@ trunk lacks, and take the one scope that fits.
   and the report says so.
 
 Record every line it printed: `SHA256` always, `HEAD` in a repo, `BASE` in
-branch scope. `PATCH: EMPTY`: nothing to review, stop. `BINARY`: say in the
-report that those files were not reviewed. Scan the patch, and the `STAGED`
-file if it names one (run.md).
+branch scope, `STAGED` if it appears (`STAGED-FILE` is only a path).
+`PATCH: EMPTY`: nothing to review, stop. `BINARY`: say in the
+report that those files were not reviewed. Scan the patch, and the
+`STAGED-FILE` if there is one (run.md).
 
 ## 2. Choose the passes, write the prompts
 
@@ -144,7 +147,9 @@ code may run in the repo.
 3. **Verify every finding against what was reviewed**, agreed ones included:
    agreement sets the order, not the truth. Mark each CONFIRMED or REJECTED
    with the reason. Use the base commit only to decide PRE-EXISTING.
-4. **Merge duplicates** by file, line and issue, then rank: found by every
+4. **Merge duplicates** by file, line and issue, and give each finding one ID
+   (F1, F2, ...) that the rebuttals, the report and the confirming pass keep.
+   Then rank: found by every
    leg, by two, by one. Agreement counts for most between legs that were
    asked different questions; legs that shared a prompt share its blind
    spots, and silence from all of them on a topic usually means nobody asked.

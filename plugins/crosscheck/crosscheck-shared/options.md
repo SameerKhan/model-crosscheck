@@ -39,7 +39,7 @@ skill's default first and mark it recommended.
    of the run it belongs to.
 2. What the user wrote when starting the skill.
 3. A `Crosscheck options:` line in the user's own CLAUDE.md, then one in the
-   repository's.
+   repository's CLAUDE.md, then its AGENTS.md.
 4. Nobody can answer (a headless run, a subagent, no question tool): the
    defaults.
 

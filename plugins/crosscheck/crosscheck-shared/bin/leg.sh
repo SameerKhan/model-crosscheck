@@ -5,7 +5,7 @@
 # leg.sh codex  --run <run folder> --name <pass> --dir <dir> --model gpt-... --effort high
 #               [--web | --write | --review-base <ref> | --review-uncommitted]
 # leg.sh gemini --run <run folder> --name <pass> --dir <dir> --model gemini-... [--read <file or dir>]...
-# Both: [--limit <minutes>] [--receipt-file <file> [--receipt-prefix <text>]] [--verdict "A|B"] [--scan-ok]
+# Both: [--limit <minutes>] [--receipt-file <file> [--receipt-prefix <text>]] [--verdict "A|B"] [--scan-ok <code>]
 # gemini only: [--mcp-ok]
 #
 # --receipt-file: the reply must open with the prefix plus that file's first line.
@@ -20,23 +20,22 @@ umask 077
 # One function, so bash reads the whole file before running it: a plugin
 # update during a 30-minute pass must not change the script under it.
 main() {
-here="$(cd "$(dirname "$0")" && pwd)"
+here="$(cd "$(dirname "$0")" && pwd -P)"
 vendor="${1:-}"; [ "$#" -gt 0 ] && shift
-run=""; name="?"; dir=""; model=""; effort=""; limit=""; receipt=""; prefix=""; verdict=""; web=0; write=0; base=""; uncommitted=0; scan_ok=0; mcp_ok=0; reads=()
+run=""; name="?"; dir=""; model=""; effort=""; limit=""; receipt=""; prefix=""; verdict=""; web=0; write=0; base=""; uncommitted=0; scan_ok=""; hits=""; mcp_ok=0; reads=()
 refuse() { echo "LEG $name: REFUSED $*"; exit 2; }
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --web) web=1; shift; continue ;;
     --write) write=1; shift; continue ;;
     --review-uncommitted) uncommitted=1; shift; continue ;;
-    --scan-ok) scan_ok=1; shift; continue ;;
     --mcp-ok) mcp_ok=1; shift; continue ;;
   esac
   [ "$#" -ge 2 ] || refuse "$1 needs a value"
   case "$1" in
     --run) run="$2" ;; --name) name="$2" ;; --dir) dir="$2" ;; --model) model="$2" ;; --effort) effort="$2" ;;
-    --limit) limit="$2" ;; --receipt-file) receipt="$2" ;; --receipt-prefix) prefix="$2" ;; --verdict) verdict="$2" ;; --review-base) base="$2" ;;
-    --read) reads+=("$2") ;;
+    --limit) limit="$2" ;; --receipt-file) receipt="$2" ;; --receipt-prefix) prefix="$2" ;; --verdict) verdict="${2//\\|/|}" ;; --review-base) base="$2" ;;
+    --read) reads+=("$2") ;; --scan-ok) scan_ok="$2" ;;
     *) refuse "unknown option $1" ;;
   esac
   shift 2
@@ -45,6 +44,7 @@ case "$name" in ""|*[!A-Za-z0-9_-]*) name="?"; refuse "bad pass name" ;; esac
 [ -d "$run" ] || refuse "no run folder"
 [ -d "$dir" ] || refuse "no such directory for --dir"
 run=$(cd "$run" && pwd -P); dir=$(cd "$dir" && pwd -P)
+case "$here/" in "$dir"/*) refuse "these scripts are inside the folder under review; install the plugin outside it" ;; esac
 mkdir -p "$run/out" "$run/private" || refuse "cannot write in the run folder"
 pids="$run/out/$name.pids"; out="$run/out/$name.out"; log="$run/out/$name.log"; prompt="$run/$name.prompt.md"
 if [ -e "$out" ] || [ -e "$log" ]; then refuse "pass name already used; a retry needs a new name, such as $name-r2"; fi
@@ -55,10 +55,12 @@ review=0; if [ -n "$base" ] || [ "$uncommitted" -eq 1 ]; then review=1; fi
 [ -z "$base" ] || [ "$uncommitted" -eq 0 ] || refuse "choose one review scope"
 
 echo "$$" > "$pids" || refuse "cannot write in the run folder"
-trap 'rm -f "$pids"' EXIT
+trap 'rm -f "$pids" "$pids.new" "$pids.list"' EXIT
 scan() {
   local text rc; text=$(bash "$here/scan.sh" "$@"); rc=$?
-  if [ "$rc" -ne 0 ] && ! { [ "$rc" -eq 1 ] && [ "$scan_ok" -eq 1 ]; }; then printf '%s\n' "$text"; refuse "secret scan"; fi
+  [ "$rc" -ne 0 ] || return 0
+  printf '%s\n' "$text"; [ "$rc" -eq 1 ] || refuse "secret scan"
+  hits="$hits$(git hash-object --no-filters -- "$1") " || refuse "cannot hash $1"
 }
 if [ "$review" -eq 0 ]; then
   [ -s "$prompt" ] || refuse "missing or empty prompt file $prompt"
@@ -67,9 +69,15 @@ fi
 for r in ${reads[@]+"${reads[@]}"}; do
   [ -e "$r" ] || refuse "no such --read path: $r"
   if [ -d "$r" ]; then
-    while IFS= read -r -d '' f; do scan "$f"; done < <(find "$r" -type f -size +0 -print0)
+    r=$(cd "$r" && pwd -P) && find "$r" -type f -size +0 -print0 > "$pids.list" || refuse "cannot list $r"
+    while IFS= read -r -d '' f; do scan "$f"; done < "$pids.list"
   else scan "$r"; fi
 done
+# A yes to a hit covers these exact files and nothing else.
+if [ -n "$hits" ]; then
+  code=$(printf '%s' "$hits" | git hash-object --stdin) && code="${code%"${code#????????????}"}" || refuse "secret scan"
+  [ "$scan_ok" = "$code" ] || refuse "secret scan (if the user has seen every hit above and says they are harmless: --scan-ok $code)"
+fi
 
 case "$vendor" in
   codex)
@@ -116,8 +124,10 @@ case "$vendor" in
     why=$(python3 -I "$here/gemini-rules.py" "$rules" "$run" "$dir" ${reads[@]+"${reads[@]}"} 2>&1) || refuse "cannot block private files: $why"
     # The rule that denies MCP tools is documented but we could not test it.
     if [ "$mcp_ok" -eq 0 ]; then
-      servers=$("$agy" mcp list 2>&1 < /dev/null) || refuse "agy mcp list failed"
-      if printf '%s\n' "$servers" | grep . | grep -viqE '^no mcp servers|disabled'; then refuse "Gemini has MCP servers on: turn them off (agy mcp disable <name>), or add --mcp-ok if the user accepts it"; fi
+      servers=$(python3 -I -c 'import subprocess, sys; r = subprocess.run([sys.argv[1], "mcp", "list"], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60); print(r.stdout); sys.exit(r.returncode)' "$agy" 2>/dev/null) || refuse "agy mcp list failed"
+      [ -n "$servers" ] || refuse "agy mcp list printed nothing"
+      # Off means the line's last word is "disabled"; anything unknown counts as on.
+      if printf '%s\n' "$servers" | grep . | grep -viqE '^no mcp servers configured\.?$|[[:space:]]disabled[[:space:]]*$'; then refuse "Gemini has MCP servers on: turn them off (agy mcp disable <name>), or add --mcp-ok if the user accepts it"; fi
     fi
     # The prompt is one argument; Linux allows 128 KB.
     [ "$(wc -c < "$prompt")" -le 120000 ] || refuse "the prompt is too long for agy: put the material in a file and pass it with --read"
@@ -139,7 +149,7 @@ stop_child() {
 trap 'stop_child || trap - EXIT; echo "LEG $name: FAILED stopped after ${SECONDS}s"; exit 1' TERM INT HUP
 set -m
 ( cd "$dir" && exec "${cmd[@]}" ) < "$input" >> "$sink" 2>> "$log" &
-child=$!; echo "$$ $child" > "$pids"
+child=$!; echo "$$ $child $(LC_ALL=C ps -o lstart= -p "$child")" > "$pids.new" && mv -f "$pids.new" "$pids" || { stop_child; refuse "cannot record the pass"; }
 set +m
 timed_out=0
 while kill -0 "$child" 2>/dev/null; do
@@ -148,10 +158,10 @@ while kill -0 "$child" 2>/dev/null; do
 done
 # Helpers the CLI left behind go too. If any survive, legs.sh still lists them.
 left=0; if [ "$timed_out" -eq 1 ] || kill -0 -- "-$child" 2>/dev/null; then stop_child || left=1; fi
-wait "$child" 2>/dev/null; code=$?
-[ "$left" -eq 0 ] || trap - EXIT
+if [ "$left" -eq 0 ]; then wait "$child" 2>/dev/null; code=$?; else code=unknown; trap - EXIT; fi
 trap - TERM INT HUP
 fail() { echo "LEG $name: FAILED $* (${SECONDS}s, exit $code, log $log)"; exit 1; }
+[ "$left" -eq 0 ] || fail "it left processes that would not stop: see legs.sh"
 [ "$timed_out" -eq 0 ] || fail "timed out at $limit minutes"
 [ -s "$out" ] || fail "no reply$(grep -m1 -oiE 'at capacity|quota reached|RESOURCE_EXHAUSTED|sign in|not logged in|code-mode host|unexpected argument|invalid_request_error|trusted directory|timed? ?out' "$log" 2>/dev/null | sed 's/^/: /')"
 [ "$code" -eq 0 ] || fail "the CLI reported an error"

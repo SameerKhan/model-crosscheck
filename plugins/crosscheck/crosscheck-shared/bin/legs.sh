@@ -12,8 +12,11 @@ wrappers=" "; groups=" "
 for f in "$1/out/"*.pids; do
   [ -e "$f" ] || continue
   if [ -n "${2:-}" ] && [ "$(basename "$f" .pids)" != "$2" ]; then continue; fi
-  read -r w g < "$f" || fail "cannot read $f"
+  read -r w g started < "$f" || fail "cannot read $f"
   case "$w$g" in ""|*[!0-9]*) fail "bad record $f" ;; esac
+  # The number may belong to someone else by now: then the start time differs.
+  now=""; [ -z "$g" ] || now=$(LC_ALL=C ps -o lstart= -p "$g" | tr -s ' ' | sed 's/ $//')
+  if [ -n "$now" ] && [ "$now" != "$(printf '%s' "$started" | tr -s ' ' | sed 's/ $//')" ]; then g=""; fi
   wrappers="$wrappers$w "; [ -z "$g" ] || groups="$groups$g "
 done
 snap=$(ps -wwAo pid=,ppid=,pgid=,etime=,%cpu=,command=) && [ -n "$snap" ] || fail "ps failed"
