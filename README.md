@@ -76,9 +76,9 @@ same line, it is probably a real bug. Claude checks every finding against the
 code before you see it. If the models still disagree after one reply each, you
 see both sides and decide.
 
-The plan and decision commands work differently. There, everyone agreeing can
-just mean everyone shares the same habit, so they focus on where the models
-**disagree**.
+`/tri-decide` and `/tri-strategy` work differently. Those questions have no
+single right answer, so everyone agreeing can just mean everyone shares the same
+habit. They focus on where the models **disagree**.
 
 ## Choose your models
 
