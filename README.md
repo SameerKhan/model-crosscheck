@@ -98,7 +98,8 @@ benchmark, on 120 known bugs in real open-source projects:
 Those runs used slightly older models and that project's own prompts, not
 these commands. The same test also found that a second reviewer did not help an
 AI fix more of the bugs, so these commands check most fixes once and stop. Only
-risky ones, such as login or payments, get another full review.
+risky fixes, such as login or payments, and ones that grew past the finding get
+another full review.
 
 ## Choose your models
 

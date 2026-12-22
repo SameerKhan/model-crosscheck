@@ -106,7 +106,8 @@ shows up as the two disagreeing. Then find each row's literal string in its
 saved page, below the first line (which you wrote): a fixed-string search with
 the file-search tool, or read the file. Page text never goes into a shell
 command. Not there: open the page again and correct the row in both ledger
-files and the saved page together, or mark it `UNSOURCED`. Do this before the
+files, or mark it `UNSOURCED` there. Save the new page too, note in the row if
+the page showed two versions, and look for the string again. Do this before the
 freeze. With no page to save, leave out the last
 command. Record what it prints: after the audit the same command must print
 the same line.
