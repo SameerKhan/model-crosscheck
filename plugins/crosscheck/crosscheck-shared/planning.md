@@ -146,7 +146,8 @@ to grade or label a point.
   decisions: who holds what, and a recommendation. Never fake consensus.
 - **Going in circles: stop early.** When every open BLOCKER in a round
   repeats a point the ledger already answered, with no new evidence, another
-  round will not settle it. Take those points to the user now, as at the cap.
+  round will not settle it. Take those points to the user now, as at the cap; this is
+  an exception to when you may wait for them (below).
   When the new BLOCKERs are all about parts the goal does not need, offer to
   cut those parts instead of guarding them.
 - **A ruling round** is the one exception to the cap. When the user rules

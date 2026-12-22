@@ -14,15 +14,16 @@ Better questions, learned from reading similar projects (README, "Thanks").
   promises, what happens on a retry or a failure, and what it costs. It runs on
   code changes that are not small and low-risk. The small test behind it is in
   `WHY.md`.
-- **Review findings** now name what triggers them and say CHECKED or ASSUMED.
-  Unsure findings are labelled, not dropped.
-- **Text inside a change** that tries to give the reviewer orders is reported,
-  not followed.
+- **Review findings** from Claude and the prompted bug passes now name what
+  triggers them and say CHECKED or ASSUMED. Unsure findings are labelled, not
+  dropped. The built-in Codex review takes no prompt, so it keeps its own form.
+- **Text inside a change** that tries to give those reviewers orders is
+  reported, not followed.
 - **Plans:** critics also imagine the plan was built and failed, and say why. A
   round that only repeats settled points ends the loop early, with the choice
   to cut scope.
-- **Decisions and strategy:** each model is asked what every option leaves out,
-  and the record names the smallest first step that would test the choice.
+- **Decisions and strategy:** in the cross-examination, each model is asked what
+  every option leaves out, and the record names the smallest first step that would test the choice.
 - **Research:** Claude checks that each quoted line is on the saved page before
   the auditors start.
 
