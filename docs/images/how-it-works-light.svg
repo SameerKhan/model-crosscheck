@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 390" role="img" aria-labelledby="t" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif">
+<title id="t">Your change goes to Claude, Codex and Gemini separately. Their findings come back as one report, sorted by how many of them found each one.</title>
+<path d="M224 195 C280 195 280 70 336 70" fill="none" stroke="#D1580B" stroke-width="2.5"/>
+<path d="M566 70 C616 70 616 195 666 195" fill="none" stroke="#D1580B" stroke-width="2.5"/>
+<path d="M224 195 C280 195 280 195 336 195" fill="none" stroke="#0969DA" stroke-width="2.5"/>
+<path d="M566 195 C616 195 616 195 666 195" fill="none" stroke="#0969DA" stroke-width="2.5"/>
+<path d="M224 195 C280 195 280 320 336 320" fill="none" stroke="#12806A" stroke-width="2.5"/>
+<path d="M566 320 C616 320 616 195 666 195" fill="none" stroke="#12806A" stroke-width="2.5"/>
+<rect x="24" y="95" width="200" height="200" rx="12" fill="#FFFFFF" stroke="#D1D9E0" stroke-width="1.5"/>
+<text x="44" y="132" font-size="23" font-weight="600" fill="#1F2328">Your work</text>
+<rect x="44" y="154" width="140" height="11" rx="5.5" fill="#E6EAEF"/>
+<rect x="44" y="179" width="104" height="11" rx="5.5" fill="#FF8182"/>
+<rect x="44" y="204" width="150" height="11" rx="5.5" fill="#4AC26B"/>
+<rect x="44" y="229" width="122" height="11" rx="5.5" fill="#4AC26B"/>
+<rect x="44" y="254" width="84" height="11" rx="5.5" fill="#E6EAEF"/>
+<rect x="336" y="26" width="230" height="88" rx="12" fill="#FFFFFF" stroke="#D1D9E0" stroke-width="1.5"/>
+<circle cx="366" cy="70" r="11" fill="#D1580B"/>
+<text x="392" y="67" font-size="23" font-weight="600" fill="#1F2328">Claude</text><text x="392" y="94" font-size="18" fill="#59636E">leads and checks</text>
+<rect x="336" y="151" width="230" height="88" rx="12" fill="#FFFFFF" stroke="#D1D9E0" stroke-width="1.5"/>
+<circle cx="366" cy="195" r="11" fill="#0969DA"/>
+<text x="392" y="192" font-size="23" font-weight="600" fill="#1F2328">Codex</text><text x="392" y="219" font-size="18" fill="#59636E">OpenAI</text>
+<rect x="336" y="276" width="230" height="88" rx="12" fill="#FFFFFF" stroke="#D1D9E0" stroke-width="1.5"/>
+<circle cx="366" cy="320" r="11" fill="#12806A"/>
+<text x="392" y="317" font-size="23" font-weight="600" fill="#1F2328">Gemini</text><text x="392" y="344" font-size="18" fill="#59636E">Google</text>
+<rect x="666" y="26" width="270" height="338" rx="12" fill="#FFFFFF" stroke="#D1D9E0" stroke-width="1.5"/>
+<text x="690" y="66" font-size="23" font-weight="600" fill="#1F2328">One checked report</text>
+<path d="M690 86 H912" stroke="#E6EAEF" stroke-width="1.5"/>
+<circle cx="699" cy="119" r="7.5" fill="#D1580B" stroke="#D1580B" stroke-width="1.5"/>
+<circle cx="721" cy="119" r="7.5" fill="#0969DA" stroke="#0969DA" stroke-width="1.5"/>
+<circle cx="743" cy="119" r="7.5" fill="#12806A" stroke="#12806A" stroke-width="1.5"/>
+<text x="766" y="125" font-size="18" fill="#1F2328">all three found it</text>
+<path d="M690 152 H912" stroke="#E6EAEF" stroke-width="1.5"/>
+<circle cx="699" cy="185" r="7.5" fill="none" stroke="#59636E" stroke-width="1.5"/>
+<circle cx="721" cy="185" r="7.5" fill="#0969DA" stroke="#0969DA" stroke-width="1.5"/>
+<circle cx="743" cy="185" r="7.5" fill="#12806A" stroke="#12806A" stroke-width="1.5"/>
+<text x="766" y="191" font-size="18" fill="#1F2328">two found it</text>
+<path d="M690 218 H912" stroke="#E6EAEF" stroke-width="1.5"/>
+<circle cx="699" cy="251" r="7.5" fill="#D1580B" stroke="#D1580B" stroke-width="1.5"/>
+<circle cx="721" cy="251" r="7.5" fill="none" stroke="#59636E" stroke-width="1.5"/>
+<circle cx="743" cy="251" r="7.5" fill="none" stroke="#59636E" stroke-width="1.5"/>
+<text x="766" y="257" font-size="18" fill="#1F2328">one found it</text>
+<path d="M690 284 H912" stroke="#E6EAEF" stroke-width="1.5"/>
+<circle cx="699" cy="317" r="7.5" fill="none" stroke="#59636E" stroke-width="1.5" stroke-dasharray="3 2.5"/>
+<circle cx="721" cy="317" r="7.5" fill="none" stroke="#59636E" stroke-width="1.5" stroke-dasharray="3 2.5"/>
+<circle cx="743" cy="317" r="7.5" fill="none" stroke="#59636E" stroke-width="1.5" stroke-dasharray="3 2.5"/>
+<text x="766" y="312" font-size="18" fill="#1F2328">they disagree</text><text x="766" y="335" font-size="18" fill="#59636E">you decide</text>
+</svg>

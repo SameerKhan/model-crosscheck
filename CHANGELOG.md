@@ -79,6 +79,10 @@ skills at 2.17.0.
 - `/dual-review` and `/tri-review` share one procedure (`reviewing.md`), the
   plan skills another (`planning.md`). The near-copies had drifted.
 - `scripts/test-tools.sh` tests the scripts against stand-in CLIs, in CI.
+- The README is short, with a picture. The detail moved to `docs/`.
+
+This version went through `/tri-review` twice, then a Codex pass on the fixes.
+The changes after that pass are covered by the script tests only.
 
 ## 2.17.0 (2026-12-09)
 

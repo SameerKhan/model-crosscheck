@@ -129,7 +129,7 @@ for f in sorted(pathlib.Path(".").rglob("*")):
     if f.suffix not in {".md", ".sh", ".py", ".json", ".yml", ".yaml", ".txt"}:
         continue
     for n, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
-        line = line.replace("SameerKhan/", "")
+        line = line.replace("SameerKhan/", "").replace("SameerKhan%2F", "")
         if f.suffix == ".json" and re.search(r'"name": "Sameer Ahmed Khan"', line):
             continue
         if pat.search(line):
