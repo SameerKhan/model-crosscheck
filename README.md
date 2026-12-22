@@ -1,20 +1,24 @@
-<h1 align="center">model-crosscheck</h1>
+# model-crosscheck
 
-<p align="center">
-  <strong>An LLM council for Claude Code.</strong><br>
-  Multi-model AI review of your code, plans and decisions, by models from rival companies.
-</p>
+**An LLM council for Claude Code.** Multi-model AI review of your code, plans and
+decisions, by models from rival companies.
 
-<p align="center">
-  <a href="https://github.com/SameerKhan/model-crosscheck/actions/workflows/check.yml"><img alt="Checks" src="https://github.com/SameerKhan/model-crosscheck/actions/workflows/check.yml/badge.svg?branch=master"></a>
-  <a href="CHANGELOG.md"><img alt="Version" src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FSameerKhan%2Fmodel-crosscheck%2Fmaster%2Fplugins%2Fcrosscheck%2F.claude-plugin%2Fplugin.json&query=%24.version&label=version&color=0969da"></a>
-  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-0969da"></a>
-</p>
+[![Checks](https://github.com/SameerKhan/model-crosscheck/actions/workflows/check.yml/badge.svg?branch=master)](https://github.com/SameerKhan/model-crosscheck/actions/workflows/check.yml)
+[![Version](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FSameerKhan%2Fmodel-crosscheck%2Fmaster%2Fplugins%2Fcrosscheck%2F.claude-plugin%2Fplugin.json&query=%24.version&label=version&color=0969da)](CHANGELOG.md)
+[![MIT license](https://img.shields.io/badge/license-MIT-0969da)](LICENSE)
+
+[Install](#install) · [Commands](#which-command-do-i-want) · [Does it work?](#is-a-second-model-worth-it) · [Models](#choose-your-models) · [Privacy](#before-you-use-it-on-private-work)
+
+<br>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/how-it-works-dark.svg">
-  <img alt="Your work goes to Claude, Codex and Gemini separately. Their findings come back as one checked report, sorted by how many of them found each one." src="docs/images/how-it-works-light.svg" width="100%">
+  <source media="(prefers-color-scheme: dark) and (max-width: 600px)" srcset="docs/images/hero-dark-narrow.svg">
+  <source media="(max-width: 600px)" srcset="docs/images/hero-light-narrow.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/hero-dark.svg">
+  <img alt="An example. Claude, Codex and Gemini each mark up the same eight lines of code. The report lists three bugs: all three models found that anyone can refund someone else's order, two found that the refund is never saved, and one found a crash." src="docs/images/hero-light.svg" width="100%">
 </picture>
+
+<sub>A made-up example: eight lines of code with three bugs. The bug all three models found goes first.</sub>
 
 An AI model that misreads your code while writing it will usually misread it
 again while checking it. A model from a different company makes different
@@ -26,6 +30,15 @@ on every AI code review: Claude and OpenAI's Codex each look at it separately,
 and the `tri` commands add Google's Gemini.
 Claude then checks what they found and gives you one report. Where they still
 disagree, you see both sides.
+
+## How it works
+
+<picture>
+  <source media="(prefers-color-scheme: dark) and (max-width: 600px)" srcset="docs/images/how-dark-narrow.svg">
+  <source media="(max-width: 600px)" srcset="docs/images/how-light-narrow.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/how-dark.svg">
+  <img alt="Every model gets the same frozen copy of your work, scanned for secrets first. Each reads it without seeing what the others wrote. Claude then checks every finding, and if they still disagree you see both sides." src="docs/images/how-light.svg" width="100%">
+</picture>
 
 ## Install
 
@@ -53,11 +66,11 @@ You can also just ask, for example "tri review this branch".
 
 | When you are about to... | Claude + Codex | Claude + Codex + Gemini |
 |---|---|---|
-| **Build something** and want the plan tested first | `/dual-plan` | `/tri-plan` |
-| **Merge a change** and want it reviewed | `/dual-review` | `/tri-review` |
-| **Make a technical choice** that is hard to undo | | `/tri-decide` |
-| **Make a business choice** that is hard to undo | | `/tri-strategy` |
-| **Rely on a fact** such as a competitor's price | | `/tri-research` |
+| **Build something** and want the plan tested first | [`/dual-plan`](docs/commands.md#plans-dual-plan-and-tri-plan) | [`/tri-plan`](docs/commands.md#plans-dual-plan-and-tri-plan) |
+| **Merge a change** and want it reviewed | [`/dual-review`](docs/commands.md#reviews-dual-review-and-tri-review) | [`/tri-review`](docs/commands.md#reviews-dual-review-and-tri-review) |
+| **Make a technical choice** that is hard to undo | | [`/tri-decide`](docs/commands.md#technical-choices-tri-decide) |
+| **Make a business choice** that is hard to undo | | [`/tri-strategy`](docs/commands.md#business-choices-tri-strategy) |
+| **Rely on a fact** such as a competitor's price | | [`/tri-research`](docs/commands.md#facts-tri-research) |
 
 With the plugin, put `crosscheck:` in front: `/crosscheck:tri-review`.
 
@@ -92,12 +105,14 @@ For finding bugs, yes. We compared the published runs of
 [Cross-Review Bench](https://github.com/lploc94/cross-review-bench), a public
 benchmark, on 120 known bugs in real open-source projects:
 
-| Reviewed by | Known bugs found |
-|---|---|
-| Codex, once | 50% |
-| Codex, twice | 57% |
-| Codex and Claude | 72% |
-| Codex, Claude and Gemini | **80%** |
+<picture>
+  <source media="(prefers-color-scheme: dark) and (max-width: 600px)" srcset="docs/images/bench-dark-narrow.svg">
+  <source media="(max-width: 600px)" srcset="docs/images/bench-light-narrow.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/bench-dark.svg">
+  <img alt="Share of 120 known bugs found: Codex once 50%, Codex twice 57%, Codex and Claude 72%, Codex, Claude and Gemini 80%." src="docs/images/bench-light.svg" width="100%">
+</picture>
+
+Asking the same model twice added 7 points. Asking a rival added 22.
 
 Those runs used slightly older models and that project's own prompts, not
 these commands. The same test also found that a second reviewer did not help an
@@ -150,8 +165,10 @@ stops and tells you to run `/model opus` and `/effort high`.
 
 ## Before you use it on private work
 
-- **Your work goes to other companies.** The `dual` commands send it to OpenAI.
-  The `tri` commands send it to OpenAI and Google.
+> [!IMPORTANT]
+> **Your work goes to other companies.** The `dual` commands send it to OpenAI.
+> The `tri` commands send it to OpenAI and Google.
+
 - **What a command sends is scanned first** for known kinds of passwords and
   keys, and a hit stops it until you have looked. Files a model opens by itself
   are not scanned, so keep secrets out of your repo.

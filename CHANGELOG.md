@@ -28,6 +28,8 @@ Better questions, learned from reading similar projects (README, "Thanks").
 - **Research:** Claude checks that each quoted line is on the saved page before
   the auditors start.
 - **Easier to find:** plain descriptions and keywords in the plugin files.
+- **New README pictures,** with phone and dark versions. They are drawn by
+  `scripts/readme-art/make.py`.
 
 ## 3.0.0 (2026-12-22)
 
