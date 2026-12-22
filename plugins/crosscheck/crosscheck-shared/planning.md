@@ -150,6 +150,8 @@ to grade or label a point.
   `-PENDING-OWNER` verdict that rested on the old default. What it leaves
   open goes to the user. A ruling that matches the reviewed default changes
   nothing and needs no round.
+- **New points in a later round** carry on from the highest number that prefix
+  has used, so an ID always means one point.
 - **Any other change after the critics' last look** is `UNREVIEWED` wherever
   the user sees the plan, and the plan is not called signed off. The user may
   buy one more round for it; that round follows the ruling round's rules.
@@ -167,8 +169,10 @@ risk; each OWNER-DECISION and its ruling; each `UNREVIEWED`,
 `FIX-UNVERIFIED` and disputed item.
 
 No code before the user approves, and no approval while an OWNER-DECISION, a
-resource owner's gate or a ruling round is open. On approval, freeze exactly
-what was approved:
+resource owner's gate or a ruling round is open. The plan shown must be the
+last frozen version, word for word, or have each later change marked
+`UNREVIEWED`. On approval, freeze exactly what was approved (if the user
+approves a changed plan later, use `plan-approved-2.md`, and so on):
 
 ```bash
 bash "<shared dir>/bin/freeze.sh" "<run folder>/plan.md" "<run folder>/plan-approved.md"

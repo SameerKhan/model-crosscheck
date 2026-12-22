@@ -15,7 +15,7 @@ done
 n=0; loaded=0; hit=0
 while IFS= read -r pat || [ -n "$pat" ]; do
   n=$((n + 1))
-  [ -n "$pat" ] || continue
+  case "$pat" in *[![:space:]]*) ;; *) continue ;; esac
   loaded=$((loaded + 1))
   for f in "$@"; do
     lines=$(LC_ALL=C grep -n -a -E -i -e "$pat" -- "$f" | cut -d: -f1; exit "${PIPESTATUS[0]}"); rc=$?

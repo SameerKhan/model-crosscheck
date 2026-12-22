@@ -40,20 +40,26 @@ skills at 2.17.0.
   now fails closed.
 - Branch and file names could run as shell commands inside double quotes.
 - Codex reviewers still had connected apps, plugins, hooks, subagents and web
-  search. All are off. The `/tri-research` web auditor has no shell.
-- Gemini runs under session-only rules that deny commands, writes, MCP tools,
-  credential stores and `.env*` files. The skills no longer switch your MCP
-  servers off and on.
+  search. All are off (the built-in review rejects the switch for subagents). The `/tri-research` web auditor has no shell.
+- Gemini runs under session-only rules that deny commands, writes, credential
+  stores, and every env or key file in reach, listed by exact path because
+  `agy` ignores wildcards. It does not start while an MCP server is on, and
+  the skills no longer switch your servers off and on.
+- The skills refuse to run from inside the repo they are reviewing.
+- Reviews no longer run the repo's checkout hooks, and a co-coder cannot
+  redirect the git commands that collect its work.
 - Secret-looking untracked files were read before you were asked.
 - A real secret is removed at the source, not only from the patch: the
   built-in Codex review reads the repo itself.
-- `/tri-strategy` asks for one yes to the exact figures and quotes it sends.
+- `/tri-strategy` and `/tri-decide` ask for a yes to the exact figures and
+  quotes they send, and again for any found later.
 
 **Fixed: correctness**
 
 - A review of commits runs in a clean checkout, so uncommitted edits no longer
   leak into it.
-- The stop check missed Gemini processes and could kill a healthy pass.
+- The stop check missed Gemini processes and could kill a healthy pass. Each
+  pass now records its own process group.
 - Two paused runs with the same name overwrote, then deleted, each other.
 - The co-coder hand-over left out new and staged files.
 - The unfilled-template check refused diffs that contained that text.

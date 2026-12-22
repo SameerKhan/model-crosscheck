@@ -35,7 +35,7 @@ Gemini quota is left before it asks.
 
 | Seat | Default | Other choices |
 |---|---|---|
-| Claude | Opus 5.6, effort high | checked, not asked: the skill stops and tells you how to switch |
+| Claude | Opus 5.6 (or newer), effort high | checked, not asked: the skill stops and tells you how to switch |
 | Codex | GPT-6.3 Astra, high | GPT-6.3 Astra, xhigh (deeper, slower) · GPT-6.2 Sol, high (faster) |
 | Gemini, for plans and decisions | Gemini 4 Carbon, high | Gemini 4 Neon, high · Gemini Helium, high · no Gemini this run |
 | Gemini, for reviews and research | Gemini 4 Neon, high | Gemini 4 Carbon, high · Gemini Helium, high · no Gemini this run |
@@ -51,7 +51,7 @@ Crosscheck options: codex=astra gemini=neon
 Leaving Gemini out is allowed and honest: the result is labelled a two-model
 run. What you cannot turn off is what makes the answer worth having: blind
 first drafts, one pinned version for everyone, the secret scan, the sandbox,
-and checking every finding. All model names live in one file,
+and checking every finding. The skills take every outside model name from one file,
 [`options.md`](plugins/crosscheck/crosscheck-shared/options.md), so a new release is a
 one-line change.
 
@@ -296,8 +296,9 @@ you point these skills at something sensitive.
   for this reason.
 - **The sandboxes stop writes, not every read.** Codex can still read any
   file your user account can. The prompts forbid credential stores; that is a
-  sign, not a wall. Gemini runs under session rules that do block the common
-  credential stores and `.env*` files, plus commands, writes and MCP tools.
+  sign, not a wall, and Codex's built-in review takes no prompt at all, so it
+  never sees it. Gemini runs under session rules that do block the common
+  credential stores, env and key files, commands and writes.
   Keep secrets out of the repo tree either way. Every outgoing file is
   scanned for known secret shapes first, printing only where a hit is, never
   what it is, and a scan that cannot run stops the skill. A review of
@@ -310,10 +311,10 @@ you point these skills at something sensitive.
   that directory at mode 700, and clear old ones with
   `agy conversations clean --older-than <age>` (try `--dry-run` first).
 - **Your connected tools stay home.** Codex runs without your config, apps,
-  plugins, hooks or subagents, and without web search except in
-  `/tri-research`, where it gets the web but no shell. Gemini's MCP tools are
-  denied for the session (documented by Google; we have not tested that one
-  rule). Your own settings files are never changed.
+  plugins or hooks, and without web search except in `/tri-research`, where it
+  gets the web but no shell. Subagents are off too, except in its built-in
+  review, which rejects that switch. Gemini does not start while an MCP server
+  is on in `agy`, unless you accept it. Your own settings files are never changed.
 - **Paused plans and the run log are opt-in.** A plan run that pauses (a
   quota reset, an owner answer) copies only the plan, its points ledger and
   a state line to a private directory you name, outside every repo, and
@@ -365,22 +366,24 @@ up immediately, restart Claude Code.)
 `/tri-strategy`, and `/tri-research`):
 
 ```bash
-git clone https://github.com/SameerKhan/model-crosscheck
-mkdir -p ~/.claude/skills
-cp -r model-crosscheck/plugins/crosscheck/skills/* ~/.claude/skills/
-rm -rf ~/.claude/crosscheck-shared
-cp -r model-crosscheck/plugins/crosscheck/crosscheck-shared ~/.claude/
+[ -d model-crosscheck ] || git clone https://github.com/SameerKhan/model-crosscheck
+mkdir -p ~/.claude/skills &&
+cp -r model-crosscheck/plugins/crosscheck/skills/* ~/.claude/skills/ &&
+cp -r model-crosscheck/plugins/crosscheck/crosscheck-shared ~/.claude/crosscheck-shared.new &&
+rm -rf ~/.claude/crosscheck-shared &&
+mv ~/.claude/crosscheck-shared.new ~/.claude/crosscheck-shared
 ```
 
-(The `rm` clears the previous copy of that one folder, so an update cannot
-leave old files mixed with new.)
+(The old shared folder is replaced only after the new one is copied, so an
+update cannot leave old files mixed with new.)
 
 **Copy `crosscheck-shared/` too, and keep the layout.** What every skill
 shares (model choices, scripts, rules, prompt templates) lives in `plugins/crosscheck/crosscheck-shared/`, and each
 skill reads it at `<its own directory>/../../crosscheck-shared/`. With the skills in
-`~/.claude/skills/<skill>/`, that is `~/.claude/crosscheck-shared/`; with them in a
-repo's `.claude/skills/`, it is that repo's `.claude/crosscheck-shared/`. A skill that
-cannot find the folder stops and says the install is incomplete. The plugin
+`~/.claude/skills/<skill>/`, that is `~/.claude/crosscheck-shared/`. A skill that
+cannot find the folder stops and says the install is incomplete. **Do not
+install into a repo's own `.claude/`**: a branch could then change the checks
+that review it, so the skills refuse to run from there. The plugin
 install (option A) keeps this layout by itself.
 
 Either way, you can also just say **"dual plan this feature"**,

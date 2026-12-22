@@ -6,10 +6,17 @@ terminal. Launch it only through `leg.sh` (run.md).
 ## What the script sets, and why
 
 - `--sandbox`, and a settings file for this session only, which the CLI
-  enforces: no commands, no writes, no MCP tools, and no reads of the known
-  credential stores, `.env*` files, or this run's `out/` and `private/`.
-  The user's own settings are never read or changed. The rules were tested
-  live, except the MCP one, which is documented but was not.
+  enforces: no commands, no writes, and no reads of the known credential
+  stores or this run's `out/` and `private/`. Env and key files, and links
+  that lead out of the folders it was given, are listed one by one at launch,
+  because `agy` ignores wildcards in these rules without a word. All tested
+  live. A file created after the launch is not covered. The user's own
+  settings are never read or changed.
+- MCP tools are denied by a rule Google documents and we could not test, so
+  the launcher also refuses to start while any MCP server is on. The user
+  turns it off, or accepts it and you add `--mcp-ok`.
+- The prompt is a command argument, so other users of the same machine can
+  see it in the process list. Keep material in files.
 - `search_web` cannot be turned off, so a Gemini leg can always send words to
   a search engine. Keep first-party rows out of its material whenever it
   also handles fetched pages (/tri-research does).

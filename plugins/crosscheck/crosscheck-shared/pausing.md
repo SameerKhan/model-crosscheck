@@ -8,13 +8,17 @@ named a run-log file.
 A plan run may pause for a quota reset, an owner's answer, or a build that
 will outlive the session. Keep only the plan, the points ledger and a state
 line, in a private directory the user names, outside every repo. If they name
-none, keep the run folder and tell them it stays until the run ends.
+none, ask for one. Still none: the run folder stays, the one exception to
+"Cleanup, every run"; delete everything in it but the files below, and tell
+the user its path and that it is theirs to delete. `<slug>` is a short name
+for the run in lower-case letters, digits and dashes.
 
 ```bash
 umask 077 && P=$(mktemp -d "<paused dir>/<slug>.XXXXXX") && cp "<run folder>/plan.md" "$P/" && for f in ledger.md plan-approved.md plan-approved.md.sha256; do if [ -e "<run folder>/$f" ]; then cp "<run folder>/$f" "$P/" || exit 1; fi; done && echo "PAUSED: $P"
 ```
 
-No `PAUSED:` line: the copy failed; keep the run folder. The printed path is
+No `PAUSED:` line: the copy failed. Keep the run folder and delete the partial
+copy. The printed path is
 this run's own, so two runs with one slug cannot mix. Write `state.md` beside
 the plan, one line: skill, date, plan version, next attempt number, complete
 rounds, the options in use, open BLOCKER and SHOULD counts, why it paused,

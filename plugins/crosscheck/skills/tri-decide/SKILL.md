@@ -42,7 +42,8 @@ which one out loud:
    subsystem can do. Check it now, before any brief: the vendor's own docs
    (never memory), the code, the real data shape, read-only. An app having a
    feature does not mean its API does. Then start this list again. Many
-   questions dissolve here.
+   questions dissolve here. If it cannot be checked, tell the user and stop,
+   or go on with it written in the brief as an open assumption.
 2. **Hard to reverse:** a data shape, a queue or message contract, a public
    API, vendor lock-in, a migration, anything other repos build on. Do every
    step.
@@ -63,10 +64,13 @@ A brief without constraints gets three blog posts back.
 
 If it needs revenue, customer counts or customer quotes, list the exact
 figures and quotes and get one yes from the user before anything is sent
-(egress.md). Then freeze and scan it:
+(egress.md). Record `<base>` (`git -C "<repo root>" rev-parse HEAD`); with no
+repo, or a tree the user wants judged with its uncommitted edits, leave the
+last two arguments out here and in the check, and say so in the record. Then
+freeze and scan it:
 
 ```bash
-bash "<shared dir>/bin/freeze.sh" "<run folder>/brief.src.md" "<run folder>/brief.md" && bash "<shared dir>/bin/scan.sh" "<run folder>/brief.md"
+bash "<shared dir>/bin/freeze.sh" "<run folder>/brief.src.md" "<run folder>/brief.md" "<repo root>" "<base>" && bash "<shared dir>/bin/scan.sh" "<run folder>/brief.md"
 ```
 
 ## 2. Blind proposals, in parallel
@@ -82,7 +86,8 @@ brief's path as `gemini.head.md`.
 Launch both from `<repo root>` (run.md); Gemini also gets
 `--read "<run folder>/brief.md"`. Then write Claude's own proposal, answering
 the same prompt, to `<run folder>/private/claude.md` before opening theirs.
-Afterwards run `freeze.sh --check "<run folder>/brief.md"`.
+Afterwards run
+`freeze.sh --check "<run folder>/brief.md" "<repo root>" "<base>"`.
 
 ## 3. Find the questions that matter
 
@@ -97,7 +102,8 @@ For each outside leg write `x-codex.src.md` and `x-gemini.src.md` in the run
 folder. First line `# <title>, cross-examination`. Then, under these headings:
 THE BRIEF; YOUR ORIGINAL PROPOSAL (that leg's own: each call starts fresh);
 APPROACH A and APPROACH B (the other two, with every hint of who wrote them
-removed); FACTS VERIFIED SINCE (step 3, minimized per egress.md). With only
+removed); FACTS VERIFIED SINCE (step 3; a new first-party figure needs its own
+yes, egress.md). With only
 two proposers there is only an APPROACH A: say so in the file. Freeze each to
 `x-codex.md` and `x-gemini.md`, and scan them. Fill the Gemini preamble with
 that path as `x-gemini.head.md`.
@@ -106,6 +112,8 @@ that path as `x-gemini.head.md`.
 |---|---|---|---|
 | `x-codex` | `<prompts>/decide-crossexam.md` `@x-codex.md` | none | `CHANGED\|UNCHANGED` |
 | `x-gemini` | `x-gemini.head.md` `<prompts>/decide-crossexam.md` | `x-gemini.md`, prefix `READ: ` | `CHANGED\|UNCHANGED` |
+
+Gemini also gets `--read "<run folder>/x-gemini.md"`.
 
 Claude does the same against the other two, in
 `<run folder>/private/x-claude.md`, before opening the replies. One round,

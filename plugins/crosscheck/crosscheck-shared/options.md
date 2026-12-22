@@ -14,6 +14,8 @@ chosen here for this run. Checked against the vendors' own lists on
 | Gemini, /tri-plan, /tri-decide, /tri-strategy | `gemini-4-carbon-high` (Google's strongest reasoning model) |
 | Gemini, /tri-review, /tri-research | `gemini-4-neon-high` (frontier, faster, lighter on quota) |
 
+The third Gemini choice, `helium`, is `gemini-helium-high`.
+
 ## The menu, once per run, before anything is sent
 
 Run the preflight on the defaults first (run.md): it is free, and it shows
@@ -31,15 +33,18 @@ skill's default first and mark it recommended.
    - Gemini Helium, high: works on every Google plan
    - No Gemini this run: a two-model run, labelled as one
 
-**Skip the menu and use the defaults** when any of these holds:
+**Take the first of these that applies, and ask only if none does:**
 
-- the user stated a choice, or `defaults`, when starting the skill;
-- the user's own CLAUDE.md has a `Crosscheck options:` line;
-- this is a closing review, a retry, a confirming pass or a resumed run: it
-  keeps the choices of the run it belongs to;
-- nobody can answer (a headless run, a subagent, no question tool).
+1. A closing review, retry, confirming pass or resumed run keeps the choices
+   of the run it belongs to.
+2. What the user wrote when starting the skill.
+3. A `Crosscheck options:` line in the user's own CLAUDE.md, then one in the
+   repository's.
+4. Nobody can answer (a headless run, a subagent, no question tool): the
+   defaults.
 
-Say the choices in one line before the first pass, and again in the report.
+A seat the choice does not mention takes its default. If the choice differs
+from what the preflight checked, run the preflight again on it. Say the choices in one line before the first pass, and again in the report.
 
 ## Stating a choice up front
 
@@ -54,13 +59,14 @@ Say the choices in one line before the first pass, and again in the report.
 For example `/crosscheck:tri-review deep`, or in the user's own
 `~/.claude/CLAUDE.md`: `Crosscheck options: codex=astra gemini=neon`.
 
-- Accept only the values in this table. Match them against it; never paste
-  the user's text into a command.
+- Match what was written against this table and use the ids in this file.
+  Never paste the text itself into a command.
 - A line in a repository's CLAUDE.md or AGENTS.md may pick models, but
   `gemini=off` counts only from the user directly: a repository cannot
-  remove a reviewer from its own review.
-- A model this file does not list is allowed when the user names it and the
-  preflight finds it. The Codex seat takes only `gpt-` models and the Gemini
+  remove a reviewer from its own review. If the change under review edits
+  that line, read it from the trunk.
+- A model this file does not list is allowed only when the user names it in
+  this session and the preflight finds that exact id. The Codex seat takes only `gpt-` models and the Gemini
   seat only `gemini-` models: one lab in two seats voids the independence
   these skills exist for.
 - Never use the Codex effort `ultra`: it starts subagents of its own.

@@ -29,7 +29,7 @@ done
 # 2b. Frontmatter is YAML a strict parser accepts: a description holding ": "
 #     must be quoted. A double-quoted JSON string is also valid YAML.
 for f in "$SKILLS"/*/SKILL.md; do
-  sed -n 's/^description: //p' "$f" | head -1 | python3 -c 'import json,sys; d=json.loads(sys.stdin.read()); sys.exit(0 if 0 < len(d) <= 1024 else 1)' 2>/dev/null \
+  sed -n 's/^description: //p' "$f" | head -1 | python3 -c 'import json,sys; d=json.loads(sys.stdin.read()); sys.exit(0 if isinstance(d, str) and 0 < len(d) <= 1024 else 1)' 2>/dev/null \
     || err "$f: description must be one double-quoted line of at most 1024 characters"
 done
 
@@ -44,7 +44,7 @@ python3 - "$SKILLS" <<'PY' || err "em-dash found"
 import pathlib, sys
 files = [f for f in sorted(pathlib.Path(".").rglob("*"))
          if f.is_file() and not f.is_symlink() and ".git" not in f.parts
-         and f.suffix in {".md", ".sh", ".json", ".yml", ".yaml"}]
+         and f.suffix in {".md", ".sh", ".py", ".json", ".yml", ".yaml"}]
 hits = [f"{f}:{n}" for f in files
         for n, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1) if chr(0x2014) in line]
 if hits: print("\n".join(hits[:5]))
@@ -76,11 +76,11 @@ bad=$(for f in $INSTR; do awk -v f="$f" '
 
 # 10. leg.sh keeps every isolation flag. The behaviour tests check them on the
 #     launched command too; this catches a deletion with a plain message.
-LEG="$SHARED/bin/leg.sh"
+LEG="$SHARED/bin/leg.sh"; RULES="$SHARED/bin/gemini-rules.py"
 for flag in '--ephemeral' '--ignore-user-config' '--disable apps' '--disable plugins' '--disable hooks' \
             '--no-subagents' 'web_search=disabled' '-s read-only' '--sandbox --model' '--settings' \
             'command(*)' 'write_file(*)' 'mcp(*)'; do
-  grep -qF -- "$flag" "$LEG" || err "leg.sh lost $flag"
+  grep -qF -- "$flag" "$LEG" "$RULES" || err "the launcher lost $flag"
 done
 
 # 11. Only options.md names outside models, so a new release is one edit.
@@ -102,7 +102,7 @@ done
 for name in $(grep -ohE '[A-Za-z0-9_.<>-]+\.md' $INSTR | sort -u); do
   case "$name" in
     *"<"*|*">"*|[A-Z]*|SKILL.md|README.md) continue ;;
-    plan.md|plan-approved.md|ledger.md|state.md|brief.md|brief.src.md|pack.md|pack.src.md|public.md|public.src.md) continue ;; # run-folder files
+    plan.md|plan-approved.md|ledger.md|state.md|brief.md|brief.src.md|pack.md|pack.src.md|public.md|public.src.md|public-[0-9].md|public-[0-9].src.md|plan-approved-2.md|findings.md|*.disputes.md) continue ;; # run-folder files
     claude.md|x-claude.md|x-codex*.md|x-gemini*.md|codex.*.md|gemini.*.md|sr-codex.md|sr-gemini.md|*.head.md|*.brief.md|*.lens.md|*.prompt.md) continue ;;
     .head.md|.close.md|frozen.md|source.md|standing-risks.example.md|head.md|close.md|prompt.md|src.md|lens.md|YYYY-MM-DD-*) continue ;;
   esac
@@ -126,7 +126,7 @@ hits = []
 for f in sorted(pathlib.Path(".").rglob("*")):
     if not f.is_file() or f.is_symlink() or ".git" in f.parts or f.name == "LICENSE" or f.as_posix() == "scripts/check.sh":
         continue
-    if f.suffix not in {".md", ".sh", ".json", ".yml", ".yaml", ".txt"}:
+    if f.suffix not in {".md", ".sh", ".py", ".json", ".yml", ".yaml", ".txt"}:
         continue
     for n, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
         line = line.replace("SameerKhan/", "")

@@ -6,6 +6,7 @@
 #               [--web | --write | --review-base <ref> | --review-uncommitted]
 # leg.sh gemini --run <run folder> --name <pass> --dir <dir> --model gemini-... [--read <file or dir>]...
 # Both: [--limit <minutes>] [--receipt-file <file> [--receipt-prefix <text>]] [--verdict "A|B"] [--scan-ok]
+# gemini only: [--mcp-ok]
 #
 # --receipt-file: the reply must open with the prefix plus that file's first line.
 # Prompt in:  <run folder>/<pass>.prompt.md (none for a built-in review)
@@ -21,7 +22,7 @@ umask 077
 main() {
 here="$(cd "$(dirname "$0")" && pwd)"
 vendor="${1:-}"; [ "$#" -gt 0 ] && shift
-run=""; name="?"; dir=""; model=""; effort=""; limit=""; receipt=""; prefix=""; verdict=""; web=0; write=0; base=""; uncommitted=0; scan_ok=0; reads=()
+run=""; name="?"; dir=""; model=""; effort=""; limit=""; receipt=""; prefix=""; verdict=""; web=0; write=0; base=""; uncommitted=0; scan_ok=0; mcp_ok=0; reads=()
 refuse() { echo "LEG $name: REFUSED $*"; exit 2; }
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -29,6 +30,7 @@ while [ "$#" -gt 0 ]; do
     --write) write=1; shift; continue ;;
     --review-uncommitted) uncommitted=1; shift; continue ;;
     --scan-ok) scan_ok=1; shift; continue ;;
+    --mcp-ok) mcp_ok=1; shift; continue ;;
   esac
   [ "$#" -ge 2 ] || refuse "$1 needs a value"
   case "$1" in
@@ -44,19 +46,30 @@ case "$name" in ""|*[!A-Za-z0-9_-]*) name="?"; refuse "bad pass name" ;; esac
 [ -d "$dir" ] || refuse "no such directory for --dir"
 run=$(cd "$run" && pwd -P); dir=$(cd "$dir" && pwd -P)
 mkdir -p "$run/out" "$run/private" || refuse "cannot write in the run folder"
-out="$run/out/$name.out"; log="$run/out/$name.log"; prompt="$run/$name.prompt.md"
+pids="$run/out/$name.pids"; out="$run/out/$name.out"; log="$run/out/$name.log"; prompt="$run/$name.prompt.md"
 if [ -e "$out" ] || [ -e "$log" ]; then refuse "pass name already used; a retry needs a new name, such as $name-r2"; fi
 [ -z "$receipt" ] || [ -s "$receipt" ] || refuse "missing receipt file $receipt"
-case "$limit" in *[!0-9]*) refuse "--limit is a number of minutes" ;; esac
+case "$limit" in *[!0-9]*|0*) refuse "--limit is a number of minutes" ;; esac
 review=0; if [ -n "$base" ] || [ "$uncommitted" -eq 1 ]; then review=1; fi
 [ $((web + write + review)) -le 1 ] || refuse "--web, --write and a review cannot be combined"
 [ -z "$base" ] || [ "$uncommitted" -eq 0 ] || refuse "choose one review scope"
 
+echo "$$" > "$pids" || refuse "cannot write in the run folder"
+trap 'rm -f "$pids"' EXIT
+scan() {
+  local text rc; text=$(bash "$here/scan.sh" "$@"); rc=$?
+  if [ "$rc" -ne 0 ] && ! { [ "$rc" -eq 1 ] && [ "$scan_ok" -eq 1 ]; }; then printf '%s\n' "$text"; refuse "secret scan"; fi
+}
 if [ "$review" -eq 0 ]; then
   [ -s "$prompt" ] || refuse "missing or empty prompt file $prompt"
-  scan=$(bash "$here/scan.sh" "$prompt"); rc=$?
-  if [ "$rc" -ne 0 ] && ! { [ "$rc" -eq 1 ] && [ "$scan_ok" -eq 1 ]; }; then printf '%s\n' "$scan"; refuse "secret scan"; fi
+  scan "$prompt"
 fi
+for r in ${reads[@]+"${reads[@]}"}; do
+  [ -e "$r" ] || refuse "no such --read path: $r"
+  if [ -d "$r" ]; then
+    while IFS= read -r -d '' f; do scan "$f"; done < <(find "$r" -type f -size +0 -print0)
+  else scan "$r"; fi
+done
 
 case "$vendor" in
   codex)
@@ -74,6 +87,7 @@ case "$vendor" in
     fi
     if [ "$write" -eq 1 ]; then
       case "$dir" in "$run"/*) ;; *) refuse "--write works only in a worktree inside the run folder" ;; esac
+      [ "$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null)" = "$dir" ] || refuse "--write needs a git worktree"
       cmd+=(--sandbox workspace-write)
     else
       cmd+=(-s read-only)
@@ -82,7 +96,7 @@ case "$vendor" in
     if [ "$review" -eq 1 ]; then
       if [ "$uncommitted" -eq 1 ]; then cmd+=(review --uncommitted -o "$out")
       else
-        git -C "$dir" rev-parse --verify --quiet --end-of-options "$base^{commit}" >/dev/null || refuse "unknown review base"
+        base=$(git -C "$dir" rev-parse --verify --quiet --end-of-options "$base^{commit}") || refuse "unknown review base"
         cmd+=(review --base "$base" -o "$out")
       fi
       input=/dev/null
@@ -97,25 +111,16 @@ case "$vendor" in
     agy=$(command -v agy || true); [ -n "$agy" ] || agy="$HOME/.local/bin/agy"
     [ -x "$agy" ] || refuse "agy is not installed"
     [ -n "$limit" ] || limit=12
-    # Session-only rules, enforced by the CLI: deny beats any allow rule the
-    # user's own settings hold. "~" is not expanded there, so paths are absolute.
+    # Session-only rules, enforced by the CLI over the user's own settings.
     rules="$run/out/$name.rules.json"
-    ok_path() { case "$1" in *[\"\\\(\)]*) refuse "a path holds a character the rules file cannot carry: $1" ;; esac; }
-    allow="\"read_file($dir)\""; ok_path "$dir"
-    for r in ${reads[@]+"${reads[@]}"}; do
-      [ -e "$r" ] || refuse "no such --read path: $r"
-      r="$(cd "$(dirname "$r")" && pwd -P)/$(basename "$r")"; ok_path "$r"; allow="$allow,\"read_file($r)\""
-    done
-    ok_path "$run"; ok_path "$HOME"
-    deny="\"command(*)\",\"write_file(*)\",\"mcp(*)\",\"execute_url(*)\",\"download_url(*)\",\"read_file($run/out)\",\"read_file($run/private)\""
-    for s in .claude.json .claude/.credentials.json .codex .gemini .aws .ssh .gnupg .netrc .npmrc .docker .kube .config/gh .config/gcloud Library/Keychains; do deny="$deny,\"read_file($HOME/$s)\""; done
-    while IFS= read -r e; do
-      [ -n "$e" ] || continue
-      ok_path "$e"; deny="$deny,\"read_file($e)\""
-    done <<ENVS
-$(find "$dir" -maxdepth 5 \( -name node_modules -o -name .git \) -prune -o -name '.env*' -print 2>/dev/null | head -200)
-ENVS
-    printf '{"permissions":{"allow":[%s],"deny":[%s]}}\n' "$allow" "$deny" > "$rules" || refuse "cannot write the rules file"
+    why=$(python3 -I "$here/gemini-rules.py" "$rules" "$run" "$dir" ${reads[@]+"${reads[@]}"} 2>&1) || refuse "cannot block private files: $why"
+    # The rule that denies MCP tools is documented but we could not test it.
+    if [ "$mcp_ok" -eq 0 ]; then
+      servers=$("$agy" mcp list 2>&1 < /dev/null) || refuse "agy mcp list failed"
+      if printf '%s\n' "$servers" | grep . | grep -viqE '^no mcp servers|disabled'; then refuse "Gemini has MCP servers on: turn them off (agy mcp disable <name>), or add --mcp-ok if the user accepts it"; fi
+    fi
+    # The prompt is one argument; Linux allows 128 KB.
+    [ "$(wc -c < "$prompt")" -le 120000 ] || refuse "the prompt is too long for agy: put the material in a file and pass it with --read"
     cmd=("$agy" --sandbox --model "$model" --settings "$rules" --print-timeout "${limit}m" -p "$(cat "$prompt")")
     input=/dev/null; sink="$out" ;;
   *) refuse "first argument must be codex or gemini" ;;
@@ -123,23 +128,35 @@ esac
 command -v "${cmd[0]}" >/dev/null 2>&1 || refuse "${cmd[0]} is not installed"
 
 SECONDS=0; child=""
-stop_child() { [ -z "$child" ] || { kill -TERM -- "-$child" 2>/dev/null; sleep 2; kill -KILL -- "-$child" 2>/dev/null; }; }
-trap 'stop_child; echo "LEG $name: FAILED stopped after ${SECONDS}s"; exit 1' TERM INT HUP
+# Stops the whole process group and says whether it is gone.
+stop_child() {
+  local i
+  [ -n "$child" ] || return 0
+  kill -TERM -- "-$child" 2>/dev/null
+  for i in 1 2 3 4 5 6 7 8 9 10; do kill -0 -- "-$child" 2>/dev/null || return 0; [ "$i" -ne 5 ] || kill -KILL -- "-$child" 2>/dev/null; sleep 0.5; done
+  return 1
+}
+trap 'stop_child || trap - EXIT; echo "LEG $name: FAILED stopped after ${SECONDS}s"; exit 1' TERM INT HUP
 set -m
-( cd "$dir" && exec "${cmd[@]}" ) < "$input" > "$sink" 2> "$log" &
-child=$!
+( cd "$dir" && exec "${cmd[@]}" ) < "$input" >> "$sink" 2>> "$log" &
+child=$!; echo "$$ $child" > "$pids"
 set +m
 timed_out=0
 while kill -0 "$child" 2>/dev/null; do
-  if [ "$SECONDS" -ge $((limit * 60 + 30)) ]; then timed_out=1; stop_child; break; fi
+  if [ "$SECONDS" -ge "${CROSSCHECK_STOP_AFTER:-$((limit * 60 + 30))}" ]; then timed_out=1; break; fi
   sleep "${CROSSCHECK_POLL:-2}"
 done
+# Helpers the CLI left behind go too. If any survive, legs.sh still lists them.
+left=0; if [ "$timed_out" -eq 1 ] || kill -0 -- "-$child" 2>/dev/null; then stop_child || left=1; fi
 wait "$child" 2>/dev/null; code=$?
+[ "$left" -eq 0 ] || trap - EXIT
 trap - TERM INT HUP
 fail() { echo "LEG $name: FAILED $* (${SECONDS}s, exit $code, log $log)"; exit 1; }
 [ "$timed_out" -eq 0 ] || fail "timed out at $limit minutes"
 [ -s "$out" ] || fail "no reply$(grep -m1 -oiE 'at capacity|quota reached|RESOURCE_EXHAUSTED|sign in|not logged in|code-mode host|unexpected argument|invalid_request_error|trusted directory|timed? ?out' "$log" 2>/dev/null | sed 's/^/: /')"
 [ "$code" -eq 0 ] || fail "the CLI reported an error"
+# These can exit 0 with a provisional reply. Only the CLI's own error lines count.
+if grep -a -q -iE '^(ERROR|[0-9T:.Z-]{10,} +ERROR|stream error).*(code-mode host|at capacity|usage limit|not logged in)' "$log" 2>/dev/null; then fail "the CLI logged an error"; fi
 plain() { tr -d '`*\r' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//'; }
 if [ -n "$receipt" ]; then
   first=$(plain < "$out" | grep -m1 .); want=$(printf '%s%s\n' "$prefix" "$(head -1 "$receipt")" | plain)

@@ -71,7 +71,9 @@ for one surface, so that they do not all name the same ten results:
 ## 2. The ledger
 
 Make the run folder (run.md), with `codex-cwd`, `gemini-cwd` and `pages` in
-it. Write `<run folder>/ledger.md`:
+it. Write the ledger to
+`<run folder>/private/ledger.md`, a folder Gemini is blocked from, because it
+may hold internal rows:
 
 | ID | Claim | Value | As of | Source URL or query | How obtained, literal string |
 |---|---|---|---|---|---|
@@ -89,17 +91,24 @@ it. Write `<run folder>/ledger.md`:
 **Public rows only.** Internal rows (billing, product data, analytics,
 support, anything about customers) never go to an auditor, because both can
 reach the web. Write the public rows to `<run folder>/public.src.md`, first
-line `# <question>, public claims`. No public rows: skip to step 5 and say
+line `# Public claims, <date>`: a neutral title, because the question itself can
+give away private plans. Check each claim's wording for the same. No public rows: skip to step 5 and say
 the whole ledger is Claude's alone.
 
 **Save the pages.** Gemini cannot open a URL. For each public row with a URL,
 save the page's full text as fetched to `<run folder>/pages/<row ID>.txt`,
 first line the URL and the date. Save the page, not an extract: an extract
 carries Claude's reading of it. Codex opens every page live, so a wrong copy
-shows up as the two disagreeing.
+shows up as the two disagreeing. With no page to save, leave out the last
+command. Record what it prints: after the audit the same command must print
+the same line.
 
 ```bash
-bash "<shared dir>/bin/freeze.sh" "<run folder>/public.src.md" "<run folder>/public.md" && bash "<shared dir>/bin/scan.sh" "<run folder>/public.md" "<run folder>/pages/"*.txt
+bash "<shared dir>/bin/freeze.sh" "<run folder>/public.src.md" "<run folder>/public.md" && bash "<shared dir>/bin/scan.sh" "<run folder>/public.md"
+```
+
+```bash
+bash "<shared dir>/bin/scan.sh" "<run folder>/pages/"*.txt && cat "<run folder>/pages/"*.txt | git hash-object --stdin
 ```
 
 A hit in a saved page is usually sample code, but follow run.md, "Secret
@@ -112,8 +121,10 @@ scan". Fill `research-audit.md` once per auditor with its method and surface
 | `codex` | `<run folder>/codex-cwd` | `codex.brief.md` `@public.md` | `public.md`, prefix `READ: ` | `AUDITED` | `--web` |
 | `gemini` | `<run folder>/gemini-cwd` | `gemini.head.md` `gemini.brief.md` | `public.md`, prefix `READ: ` | `AUDITED` | `--read` for `public.md` and for `pages` |
 
-Launch both (run.md). A reply counts only if it has exactly one line for each
-row ID and no others; missing IDs go in one retry holding just those rows. If
+Launch both (run.md). A reply counts only if its results have exactly one line
+for each row ID and none for other IDs; missing IDs go in one retry holding
+just those rows. A frozen file is never reused: a retry or a second round
+writes `public-2.src.md` and `public-2.md`, and its passes add `-r2`. If
 every row comes back UNVERIFIABLE, the setup failed: check it and retry once.
 A verdict with no quoted string is `UNVERIFIED`, however sure it sounds.
 Afterwards run `freeze.sh --check "<run folder>/public.md"`.
@@ -138,7 +149,8 @@ words. A corrected value counts only once Claude has read it on the page.
 
 Merge the auditors' "missing" lists, run the searches worth running, add the
 rows as `SINGLE-SOURCE`. If one of them could carry the decision by itself,
-send just those rows through steps 3 and 4 once more (new pass names); it
+send just those rows through steps 3 and 4 once more (as `public-3.md`,
+passes `-r3`); it
 then takes the status it earns. Write down what was named and not searched: a
 silent gap reads as coverage.
 

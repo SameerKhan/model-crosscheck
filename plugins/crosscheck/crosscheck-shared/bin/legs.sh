@@ -1,20 +1,30 @@
 #!/usr/bin/env bash
 # Lists this run's processes that are still alive.
 # Usage: legs.sh <run folder> [<pass name>]
-# A leg's command line names the run folder, whose random suffix is unique.
-# With a pass name, lists only that pass (its files are <run folder>/out/<name>.*).
+# leg.sh records each pass in <run folder>/out/<name>.pids: its own pid and its
+# child's process group. Listed: both, and everything started below them. A
+# helper that left the group after its parent died cannot be found this way.
 # Prints "pid elapsed %cpu program" per process, or LEGS: NONE.
 set -u
-[ "$#" -ge 1 ] && [ -n "$1" ] || { echo "LEGS: ERROR (no run folder named)"; exit 2; }
-needle="$1"; [ -z "${2:-}" ] || needle="$1/out/$2."
-snap=$(ps -wwAo pid=,ppid=,etime=,%cpu=,command=) || { echo "LEGS: ERROR (ps failed)"; exit 2; }
-out=$(printf '%s\n' "$snap" | NEEDLE="$needle" awk -v me="$$" '
-  BEGIN { d = ENVIRON["NEEDLE"] }
-  $1 ~ /^[0-9]+$/ && $2 ~ /^[0-9]+$/ && $3 ~ /:/ { pid = $1; up[pid] = $2; row[pid] = $1 " " $3 " " $4 " " $5; order[++k] = pid }
-  index($0, d) { hit[pid] = 1 }
+fail() { echo "LEGS: ERROR ($*)"; exit 2; }
+[ "$#" -ge 1 ] && [ -d "$1" ] || fail "no such run folder"
+wrappers=" "; groups=" "
+for f in "$1/out/"*.pids; do
+  [ -e "$f" ] || continue
+  if [ -n "${2:-}" ] && [ "$(basename "$f" .pids)" != "$2" ]; then continue; fi
+  read -r w g < "$f" || fail "cannot read $f"
+  case "$w$g" in ""|*[!0-9]*) fail "bad record $f" ;; esac
+  wrappers="$wrappers$w "; [ -z "$g" ] || groups="$groups$g "
+done
+snap=$(ps -wwAo pid=,ppid=,pgid=,etime=,%cpu=,command=) && [ -n "$snap" ] || fail "ps failed"
+out=$(printf '%s\n' "$snap" | WRAPPERS="$wrappers" GROUPS_="$groups" awk '
+  BEGIN { w = ENVIRON["WRAPPERS"]; g = ENVIRON["GROUPS_"] }
+  { pid = $1; up[pid] = $2; row[pid] = $1 " " $4 " " $5 " " $6; order[++k] = pid
+    if (index(w, " " pid " ") && index($0, "leg.sh")) hit[pid] = 1
+    if (index(g, " " $3 " ")) hit[pid] = 1 }
   END {
-    for (p = me; p in up && p > 1; p = up[p]) mine[p] = 1
-    for (i = 1; i <= k; i++) { p = order[i]; if (hit[p] && !(p in mine) && up[p] != me) print row[p] }
-  }')
+    do { more = 0; for (i = 1; i <= k; i++) { p = order[i]; if (!hit[p] && hit[up[p]]) { hit[p] = 1; more = 1 } } } while (more)
+    for (i = 1; i <= k; i++) if (hit[order[i]]) print row[order[i]]
+  }') || fail "awk failed"
 if [ -n "$out" ]; then printf '%s\n' "$out"; exit 1; fi
 echo "LEGS: NONE"

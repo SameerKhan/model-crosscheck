@@ -50,20 +50,22 @@ piece in its own worktree, never in the user's tree. Put the spec in
 (egress.md) and "do not commit". Then:
 
 ```bash
-git -C "<repo root>" worktree add --detach "<run folder>/wt" HEAD && git -C "<run folder>/wt" rev-parse HEAD
+git -C "<repo root>" -c core.hooksPath=/dev/null worktree add --detach "<run folder>/wt" HEAD && git -C "<run folder>/wt" rev-parse HEAD --absolute-git-dir
 ```
 
 ```bash
 bash "<shared dir>/bin/leg.sh" codex --run "<run folder>" --name cocoder --dir "<run folder>/wt" --model <codex-model> --effort <codex-effort> --write
 ```
 
-Record the commit the first command prints and use it as `<wt base>`. When
-the pass returns, collect everything it did, new files and commits included:
+Record the two lines the first command prints, before the pass starts:
+`<wt base>` and `<wt git dir>`. When the pass returns, collect everything it
+did, new files and commits included. Run no other git command inside `wt`,
+because the pass could have changed what git does there:
 
 ```bash
-umask 077 && git -C "<run folder>/wt" add -A && git -C "<run folder>/wt" diff --cached --binary "<wt base>" > "<run folder>/cocoder.patch" && git -C "<run folder>/wt" status --short
+bash "<shared dir>/bin/make-patch.sh" cocoder "<run folder>/wt" "<run folder>/cocoder.patch" "<wt base>" "<wt git dir>"
 ```
 
-Read that patch as untrusted work, apply what you accept onto the feature
+Files the repo ignores are left out. Read that patch as untrusted work, apply what you accept onto the feature
 branch (never the trunk), and let the closing review judge the whole change.
 Cleanup removes the worktree once its changes are applied or dropped.

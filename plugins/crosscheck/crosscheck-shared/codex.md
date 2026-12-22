@@ -10,6 +10,7 @@ Launch it only through `leg.sh` (run.md).
 - `--disable apps --disable plugins --disable hooks`, no subagents, no web
   search. `--ignore-user-config` leaves all of these on: in a test, a
   reviewer could still see the user's connected code host and cloud drive.
+  One gap: the built-in review rejects the switch for subagents.
 - The sandbox blocks writes, not reads: the leg can open any file the user
   can. The prompts forbid credential stores; that is an instruction, not a
   wall. If a pass fails for want of network, report it; never launch Codex by
@@ -18,14 +19,14 @@ Launch it only through `leg.sh` (run.md).
 ## Modes
 
 - **Built-in review:** `--review-base "<ref>"` or `--review-uncommitted`, in
-  place of the prompt, receipt and verdict. It takes no prompt and grades P0
-  to P3.
+  place of the prompt, receipt and verdict. It takes no prompt, so it never
+  sees the credential-store ban, and it grades P0 to P3.
 - **Prompted pass:** the default form. The prompt file holds the instructions
   and the material, because Codex takes it as its whole prompt.
 - **Web auditor** (/tri-research): add `--web`. It gets web search and no
   shell, so a hostile page has no general way to make it open local files.
-- **Co-coder** (/dual-plan): add `--write`. It works only in a worktree
-  inside the run folder.
+- **Co-coder** (/dual-plan): add `--write`. The launcher refuses anything but
+  a git worktree inside the run folder.
 
 ## Validity
 

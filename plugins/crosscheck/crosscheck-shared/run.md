@@ -18,6 +18,10 @@ Each prints a short status and explains itself in its header.
 
 They need bash, git and python3: macOS, Linux, or Windows through WSL.
 
+**The scripts must be outside the work they check.** If `<shared dir>` is
+inside `<repo root>`, stop: a branch could rewrite its own checks. Ask the
+user to install the plugin, or to copy it to their home directory.
+
 ## Placeholders
 
 `<shared dir>`, `<run folder>`, `<repo root>`, `<review root>`, `<base>`,
@@ -35,10 +39,11 @@ tool, or stop and ask.
 ## The run folder
 
 One per run, made before any file is written, in the session's scratchpad
-directory if it has one, else the system temp directory:
+directory if it has one (put it in place of `${TMPDIR:-/tmp}`), else the
+system temp directory:
 
 ```bash
-umask 077 && D=$(mktemp -d "${TMPDIR:-/tmp}/<skill>.XXXXXX") && D=$(cd "$D" && pwd -P) && mkdir "$D/out" "$D/private" "$D/docs" && ! git -C "$D" rev-parse --is-inside-work-tree 2>/dev/null && echo "RUN FOLDER: $D"
+umask 077 && P="${TMPDIR:-/tmp}" && ! git -C "$P" rev-parse --is-inside-work-tree 2>/dev/null && D=$(mktemp -d "$P/<skill>.XXXXXX") && D=$(cd "$D" && pwd -P) && mkdir "$D/out" "$D/private" "$D/docs" && echo "RUN FOLDER: $D"
 ```
 
 No `RUN FOLDER:` line: it is inside a repo or could not be made; stop.
@@ -104,7 +109,8 @@ It prints one line. `OK`: the reply counts. `FAILED`: it was sent but does
 not count, with the reason. `REFUSED`: nothing was sent; fix the cause.
 
 **A failed pass gets one retry**, which replaces it: copy the prompt to
-`<name>-r2.prompt.md` and launch it as `<name>-r2`.
+`<name>-r2.prompt.md` and launch it as `<name>-r2`. The built-in review has no
+prompt: launch it again under the new name.
 Still failed: name the pass as missing in the report, with the reason, and
 never call its question answered. A quota or login failure is not retried:
 treat it like a preflight `STOP`. The script checks form. Claude still reads
@@ -112,8 +118,9 @@ the reply for substance: an answer that skipped its question has failed.
 
 ## Secret scan
 
-`join.sh` and `leg.sh` scan every prompt. Scan every other file a leg will
-read (the patch, a plan, saved pages) before launching:
+`join.sh` and `leg.sh` scan every prompt, and `leg.sh` scans everything given
+with `--read`. Scan the patch or the frozen file yourself as well, before any
+leg starts, because the built-in review reads the repo with no prompt:
 
 ```bash
 bash "<shared dir>/bin/scan.sh" "<file>" "<file>"
@@ -140,13 +147,15 @@ voids the round: say so and start again on the new state.
 ## Cleanup, every run, any outcome
 
 1. `bash "<shared dir>/bin/legs.sh" "<run folder>"` must print `LEGS: NONE`.
-   Otherwise `kill` the pids it lists and check again. To stop one pass
-   early, add its name and kill only those. Never kill by a program name:
-   another run may be live.
+   Otherwise `kill` the pids it lists and check again. `LEGS: ERROR` proves
+   nothing: find out why. To stop one pass early, add its name and kill only
+   those. Never kill by a program name: another run may be live.
 2. Remove any worktree the run made:
    `git -C "<repo root>" worktree remove --force "<run folder>/<tree or wt>"`.
    For a co-coder's `wt`, only after its changes are applied or the user
    drops them.
+   Then `git -C "<repo root>" worktree list` must not show the run folder.
+   If it does, say so and stop here.
 3. `rm -rf "<run folder>" && test ! -e "<run folder>" && echo GONE`. No
    `GONE`: report it.
 
@@ -163,10 +172,13 @@ To keep part of a run for later, or write the user's run log, read
   pinned model or parallel work.
 - **After a fix round in a review skill, one confirming pass**, not a fresh
   full run. Pin the fixed state as before,
-  fill `review-confirm.md` with each open finding in full, join it with
-  `sr-codex.md` and `@review.patch`, and send it as `confirm` to Codex
-  (`--verdict "CLOSED|OPEN"`): never to Claude, who wrote the fix. With no
-  Codex, Gemini does it. Run the full skill again
+  write each open finding in full to `findings.md` (its ID, file:line, grade,
+  and what was changed to fix it), and join `<prompts>/review-confirm.md`
+  `@findings.md` `sr-codex.md` `@review.patch` as `confirm` for Codex
+  (`--verdict "CLOSED|OPEN"`): never Claude, who wrote the fix. With no
+  Codex, Gemini does it: join `ops-gemini.head.md` (reviewing.md)
+  `<prompts>/review-confirm.md` `@findings.md` `sr-gemini.md`, with `--read`
+  and the receipt file for the patch. Run the full skill again
   when the fix touches auth, billing, permissions, secrets, production data
   or rollout, or changed more than the findings asked for.
 - **Every report and subagent reply ends with an "Issues:" line**: broken

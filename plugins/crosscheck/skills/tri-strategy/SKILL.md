@@ -42,7 +42,8 @@ which one out loud:
 1. **It rests on an unchecked belief** about what customers want or a
    competitor charges. Check it now, before the pack: billing data, product
    usage, the competitor's live page, support conversations. Then start this
-   list again.
+   list again. If it cannot be checked, tell the user and stop, or go on with
+   it named in the pack as a MISSING FACT.
 2. **Hard to reverse:** repricing existing customers, a public commitment,
    ending a product, a platform dependency, anything that touches customer
    trust or contracts. Do every step.
@@ -77,9 +78,10 @@ Write `<run folder>/pack.src.md`. First line `# <title>`. Then:
 - one line saying Claude chose this evidence and holds the live tools.
 
 **One yes before anything leaves.** Show the user the list of figures and
-quotes in the pack, say they go to OpenAI and Google (or OpenAI alone), and
-wait. Remove what they refuse. Nobody to ask: use ratios and ranges in place
-of revenue and customer counts, leave quotes out, and say so in the memo.
+quotes in the pack, name the companies that will receive them in this run,
+and wait. Remove what they refuse. Nobody to ask: leave out every first-party figure
+and quote, ratios and ranges too, and say so in the memo. If too little is
+left to argue from, stop.
 
 **Check the numbers that carry the decision.** Internal ones: derive each a
 second way. Public ones: run /tri-research first. Nobody else can catch a
@@ -123,8 +125,8 @@ Collect every MISSING FACT and the factual question behind each real
 disagreement. Answer the cheap ones with the live tools, read-only. Most
 strategy arguments are factual disagreements in costume. What stays unknown
 goes forward by name, with what would settle it. New figures get new
-F-numbers, and the user's yes covers them only if they are the kind already
-approved: otherwise ask again before step 4.
+F-numbers. Before step 4 show the user each new first-party value and wait for
+a yes, or leave it out.
 
 ## 4. Cross-examination, one round
 
@@ -141,7 +143,8 @@ scan them. Fill the Gemini preamble with that path as `x-gemini.head.md`.
 | `x-codex` | `<prompts>/strategy-crossexam.md` `@x-codex.md` | none | `CHANGED\|UNCHANGED` |
 | `x-gemini` | `x-gemini.head.md` `<prompts>/strategy-crossexam.md` | `x-gemini.md`, prefix `READ: ` | `CHANGED\|UNCHANGED` |
 
-`<prompts>` is `<shared dir>/prompts`; directories as in step 2. Claude does
+`<prompts>` is `<shared dir>/prompts`; directories as in step 2. Gemini also
+gets `--read "<run folder>/x-gemini.md"`. Claude does
 the same in `<run folder>/private/x-claude.md` before opening the replies. One
 round, then stop.
 
@@ -151,10 +154,10 @@ Run the gate check again. Write the memo in the run folder:
 
 1. The decision, its class, months to unwind, who pays if it is wrong.
 2. The numbers it rests on, dated, so a later reader can see what moved.
-3. The three cases: lens and model, the bet, the worst downside in its own
+3. The cases (three, or two if a leg was missing): lens and model, the bet, the worst downside in its own
    words.
-4. Where they agreed, marked as an unexamined default, and what all three may
-   be missing.
+4. Where they agreed, marked as an unexamined default, and what all of them
+   may be missing.
 5. Cruxes settled and open. Keep the MISSING FACTS list even when settled: it
    shows which parts had no data.
 6. What changed in step 4.

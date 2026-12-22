@@ -46,7 +46,9 @@ removed.
   them, and stops for the user's yes when a name looks secret or there are
   more than 20. Show the user the list before any leg starts.
 - Revenue, customer counts and quotes: only the exact figures and quotes the
-  user approved for this run (/tri-strategy and /tri-decide ask once).
+  user approved for this run. A figure found later needs its own yes: show the
+  new value and wait, or leave it out. Nobody to ask: no first-party figure,
+  ratio or range leaves the machine.
 - First-party rows (billing, a production database, analytics, a support
   inbox, anything carrying customer data) never go to a web-enabled leg
   (/tri-research).

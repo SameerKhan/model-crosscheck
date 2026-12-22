@@ -5,7 +5,7 @@ skips. A tri run the user started without Gemini follows the dual form.
 
 ## 0. Gate, choices, folder
 
-1. Gate check (gate.md).
+1. Gate check (gate.md). Stop if `<shared dir>` is inside the repo (run.md).
 2. Preflight on the defaults, then the menu or the stated choices
    (options.md). If the choice differs, run the preflight again on it.
 3. Make the run folder (run.md).
@@ -20,10 +20,12 @@ skips. A tri run the user started without Gemini follows the dual form.
 or AGENTS.md names; if they disagree, stop and ask. If neither names one, run
 `git -C "<repo root>" ls-remote --symref origin HEAD` and take the branch from
 its `ref: refs/heads/<name>` line, not the cached `origin/HEAD`, which can be
-years stale. Check the name's characters (run.md, "Untrusted names"), then:
+years stale. Check the name's characters (run.md, "Untrusted names") and
+refuse one that starts with `-`. If this change edits the line that names the
+trunk, use the server's answer. Then:
 
 ```bash
-git -C "<repo root>" fetch origin "<trunk>" && git -C "<repo root>" rev-parse --verify "origin/<trunk>"
+git check-ref-format --branch "<trunk>" && git -C "<repo root>" fetch origin "refs/heads/<trunk>:refs/remotes/origin/<trunk>" && git -C "<repo root>" rev-parse --verify "origin/<trunk>"
 ```
 
 No trunk, or the fetch fails: stop and ask. Then look at
@@ -33,9 +35,10 @@ trunk lacks, and take the one scope that fits.
 - **Commits, clean tree: branch scope.**
 
   ```bash
-  bash "<shared dir>/bin/make-patch.sh" branch "<repo root>" "<run folder>/review.patch" "origin/<trunk>"
-  git -C "<repo root>" worktree add --detach "<run folder>/tree" HEAD
+  bash "<shared dir>/bin/make-patch.sh" branch "<repo root>" "<run folder>/review.patch" "origin/<trunk>" && git -C "<repo root>" -c core.hooksPath=/dev/null worktree add --detach "<run folder>/tree" HEAD
   ```
+
+  `SECRET-LIKE NAMES` are committed files: show them to the user first.
 
   `<review root>` is `<run folder>/tree`: every leg reads the commit, not
   whatever is lying in the working tree. Codex gets `--review-base` with the
@@ -50,7 +53,7 @@ trunk lacks, and take the one scope that fits.
   the user the untracked files it lists before any leg starts: they are sent
   too. `PATCH: NEEDS-OK` means a name looks secret or there are more than 20.
   Nothing has been read yet. Ask, and on a yes run it again with
-  `--names-ok` at the end. Nobody edits the tree while the legs run.
+  the `--names-ok <code>` it printed: the code covers that exact list of files. Nobody edits the tree while the legs run.
 - **Both:** ask whether to commit first, or to review the commits alone. The
   second is branch scope, and the report says the uncommitted edits were
   left out.
@@ -64,8 +67,10 @@ trunk lacks, and take the one scope that fits.
   There is no built-in Codex review here; the walkthrough takes its place,
   and the report says so.
 
-Record `FILES`, `SHA256`, `HEAD` and `BASE`. `PATCH: EMPTY`: nothing to
-review, stop. Scan the patch (run.md).
+Record every line it printed: `SHA256` always, `HEAD` in a repo, `BASE` in
+branch scope. `PATCH: EMPTY`: nothing to review, stop. `BINARY`: say in the
+report that those files were not reviewed. Scan the patch, and the `STAGED`
+file if it names one (run.md).
 
 ## 2. Choose the passes, write the prompts
 
@@ -84,8 +89,8 @@ they all start together:
 `<prompts>` is `<shared dir>/prompts`. `gemini.head.md` is `review-gemini.md`
 filled in; `ops-gemini.head.md` is `review-gemini-ops-preamble.md` filled in.
 For the plan trace, copy the approved plan into the run folder as
-`plan-approved.md`. If a `.sha256` file came with it, prove it is the plan
-the user approved: `bash "<shared dir>/bin/freeze.sh" --check "<its path>"`.
+`plan-approved.md`, with its `.sha256` file, and prove it is the plan the user
+approved (no `.sha256`: say so in the report): `bash "<shared dir>/bin/freeze.sh" --check "<its path>"`.
 
 ## 3. Launch everything, in the background, in parallel
 
@@ -133,7 +138,8 @@ code may run in the repo.
    pass. A missing prompted pass leaves the rest standing, and the report
    names it.
 2. **Pin check:** rebuild the patch into `<run folder>/review-recheck.patch`
-   with the same command. If `SHA256`, `HEAD` or `BASE` differs, the review
+   with the same command, and again after a rebuttal round. If any line
+   recorded in step 1 differs, the review
    is void: say so and start again.
 3. **Verify every finding against what was reviewed**, agreed ones included:
    agreement sets the order, not the truth. Mark each CONFIRMED or REJECTED
@@ -153,12 +159,14 @@ Claude-only review, never presented as a cross-model gate.
 ## 6. One rebuttal round
 
 For findings a leg raised and Claude rejected, or confirmed but would grade
-lower, send that leg one follow-up: `review-rebuttal.md`, filled, joined with
-its standing-risks block. Skip the round only when nothing was rejected and
+lower, send that leg one follow-up: `review-rebuttal.md` filled as
+`rebut-codex.head.md`, `@rebut-codex.disputes.md`, then its standing-risks
+block (the same with `gemini`). The built-in review keeps no session, so its
+findings go to a prompted Codex pass. Skip the round only when nothing was rejected and
 no grade is disputed. A finding only Claude raised that fails its own check
 is dropped with the reason noted.
 
-It carries each finding's ID and file:line, the finding in the leg's words,
+The disputes file starts `# Disputed findings` and carries each finding's ID and file:line, the finding in the leg's words,
 Claude's evidence, and the request: CONCEDE or DEFEND, or for a grade
 CONCEDE-GRADE or DEFEND-GRADE with the grade proposed. It never tells the
 leg what to answer. Launch as `rebut-codex` and `rebut-gemini` from

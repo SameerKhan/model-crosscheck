@@ -9,13 +9,17 @@ umask 077
 here="$(cd "$(dirname "$0")" && pwd)"
 die() { echo "JOIN: STOP $*"; exit 2; }
 [ "$#" -ge 3 ] || die "usage"
-run="$1"; name="$2"; shift 2
-cd "$run" 2>/dev/null || die "no run folder"
+run=$(cd "$1" 2>/dev/null && pwd -P) || die "no run folder"
+name="$2"; shift 2
+cd "$run" || die "no run folder"
 case "$name" in ""|*[!A-Za-z0-9_-]*) die "bad pass name" ;; esac
 out="$name.prompt.md"; [ ! -e "$out" ] || die "$out exists; a retry needs a new pass name"
 for p in "$@"; do
   f="${p#@}"; [ -f "$f" ] && [ -r "$f" ] || die "cannot read $f"
-  case "$p" in @*) ;; *) if grep -q '<FILL:' "$f"; then die "$f still holds an unfilled <FILL:"; fi ;; esac
+  case "$p" in @*) continue ;; esac
+  grep -q -e '<FILL:' -- "$f"; rc=$?
+  [ "$rc" -ne 0 ] || die "$f still holds an unfilled <FILL:"
+  [ "$rc" -eq 1 ] || die "cannot check $f"
 done
-for p in "$@"; do cat -- "${p#@}" && echo; done > "$out" || die "cannot write $out"
+for p in "$@"; do { cat -- "${p#@}" && echo; } >> "$out" || { rm -f "$out"; die "cannot copy ${p#@}"; }; done
 bash "$here/scan.sh" "$run/$out"
