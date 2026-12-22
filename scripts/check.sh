@@ -10,8 +10,8 @@ err() { echo "FAIL: $*"; fail=1; }
 SKILLS=plugins/crosscheck/skills
 PLUGIN=plugins/crosscheck/.claude-plugin/plugin.json
 
-# 1. Manifests and the receipt schema are valid JSON.
-for f in .claude-plugin/marketplace.json "$PLUGIN" "$SKILLS"/*/*.json; do
+# 1. Manifests are valid JSON.
+for f in .claude-plugin/marketplace.json "$PLUGIN"; do
   python3 -m json.tool "$f" >/dev/null 2>&1 || err "invalid JSON: $f"
 done
 
@@ -26,6 +26,13 @@ for dir in "$SKILLS"/*/; do
   grep -q "/$skill" .claude-plugin/marketplace.json || err "marketplace.json description omits /$skill"
 done
 
+# 2b. Frontmatter is YAML a strict parser accepts: a description holding ": "
+#     must be quoted. A double-quoted JSON string is also valid YAML.
+for f in "$SKILLS"/*/SKILL.md; do
+  sed -n 's/^description: //p' "$f" | head -1 | python3 -c 'import json,sys; d=json.loads(sys.stdin.read()); sys.exit(0 if 0 < len(d) <= 1024 else 1)' 2>/dev/null \
+    || err "$f: description must be one double-quoted line of at most 1024 characters"
+done
+
 # 3. The plugin version has a CHANGELOG entry, and it is the newest one.
 version=$(python3 -c "import json;print(json.load(open('$PLUGIN'))['version'])")
 top=$(sed -n 's/^## \([0-9][0-9.]*\) .*/\1/p' CHANGELOG.md | head -1)
@@ -36,25 +43,13 @@ top=$(sed -n 's/^## \([0-9][0-9.]*\) .*/\1/p' CHANGELOG.md | head -1)
 python3 - "$SKILLS" <<'PY' || err "em-dash found"
 import pathlib, sys
 files = [f for f in sorted(pathlib.Path(".").rglob("*"))
-         if f.is_file() and ".git" not in f.parts
+         if f.is_file() and not f.is_symlink() and ".git" not in f.parts
          and f.suffix in {".md", ".sh", ".json", ".yml", ".yaml"}]
 hits = [f"{f}:{n}" for f in files
         for n, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1) if chr(0x2014) in line]
 if hits: print("\n".join(hits[:5]))
 sys.exit(1 if hits else 0)
 PY
-
-# 5. Every `codex exec` command line closes or feeds stdin. Without it a
-#    background run waits for EOF forever (codex-cli 0.146). Checks lines
-#    that start with `codex exec` or `cd ... && codex exec` inside the
-#    skills; prose mentions are ignored.
-bad=$(grep -rnE '^[[:space:]]*(cd [^&]*&& )?codex exec ' "$SKILLS" | grep -vE '< ' || true)
-[ -z "$bad" ] || { echo "$bad"; err "codex exec command without stdin closed (add < /dev/null)"; }
-
-# 6. Every `git reset --pathspec-from-file` is guarded against an empty
-#    list, which would unstage the whole index.
-bad=$(grep -rnE '^[[:space:]]*git reset .*--pathspec-from-file' "$SKILLS" || true)
-[ -z "$bad" ] || { echo "$bad"; err "unguarded git reset --pathspec-from-file"; }
 
 SHARED=plugins/crosscheck/crosscheck-shared
 # Files that carry instructions: every SKILL.md and every shared .md.
@@ -71,36 +66,29 @@ for f in $INSTR; do
   [ $((n % 2)) -eq 0 ] || err "$f: unbalanced code fences ($n)"
 done
 
-# 9. No prompt text inside double quotes: agy takes -p "$(cat <file>)" only
-#    (the fixed one-line preflight probe is the one exception), and codex
-#    exec never takes a quoted prompt argument. Backticks or $(...) in a
-#    quoted prompt would run in the shell and their output go to the vendor.
-bad=$(grep -nE 'agy [^`]*-p "' $INSTR | grep -vE -- '-p "\$\(cat |Reply with exactly: OK' || true)
-[ -z "$bad" ] || { echo "$bad"; err "agy prompt passed inside double quotes"; }
-bad=$(grep -nE 'codex exec[^`]*"<(prompt|spec|subtask spec)>"' $INSTR || true)
-[ -z "$bad" ] || { echo "$bad"; err "codex exec with a quoted prompt argument"; }
+# 9. Outside models are launched by bin/leg.sh and nothing else, so no
+#    instruction file carries a raw launch command that could lose a flag.
+#    Checked inside code fences; prose may name the tools.
+bad=$(for f in $INSTR; do awk -v f="$f" '
+  /^[[:space:]]*```/ { fence = !fence; next }
+  fence && /(^|[[:space:];&|(])(codex[[:space:]]+(exec|review)|agy[[:space:]]+-)/ { print f ":" FNR }' "$f"; done)
+[ -z "$bad" ] || { echo "$bad"; err "raw codex or agy launch outside bin/leg.sh"; }
 
-# 10. Every codex exec command line (shared files too) is config-isolated,
-#     sandboxed and has stdin closed or fed.
-CX=$(grep -nE '^[[:space:]]*(cd [^&]*&& )?(umask 077 && )?codex exec ' $INSTR || true)
-bad=$(printf '%s\n' "$CX" | grep . | grep -v -- '--ignore-user-config' || true)
-[ -z "$bad" ] || { echo "$bad"; err "codex exec without --ignore-user-config"; }
-bad=$(printf '%s\n' "$CX" | grep . | grep -v -- '--ephemeral' || true)
-[ -z "$bad" ] || { echo "$bad"; err "codex exec without --ephemeral"; }
-bad=$(printf '%s\n' "$CX" | grep . | grep -vE -- '-s read-only|--sandbox workspace-write' || true)
-[ -z "$bad" ] || { echo "$bad"; err "codex exec without a sandbox flag"; }
-bad=$(printf '%s\n' "$CX" | grep . | grep -vE -- '< /dev/null|- < ' || true)
-[ -z "$bad" ] || { echo "$bad"; err "codex exec with stdin left open"; }
+# 10. leg.sh keeps every isolation flag. The behaviour tests check them on the
+#     launched command too; this catches a deletion with a plain message.
+LEG="$SHARED/bin/leg.sh"
+for flag in '--ephemeral' '--ignore-user-config' '--disable apps' '--disable plugins' '--disable hooks' \
+            '--no-subagents' 'web_search=disabled' '-s read-only' '--sandbox --model' '--settings' \
+            'command(*)' 'write_file(*)' 'mcp(*)'; do
+  grep -qF -- "$flag" "$LEG" || err "leg.sh lost $flag"
+done
 
-# 11. Every agy launch line is sandboxed and names a model.
-AG=$(grep -nE '^[[:space:]]*(cd [^&]*&& )?(umask 077 && )?agy ' $INSTR || true)
-bad=$(printf '%s\n' "$AG" | grep . | grep -v -- '--sandbox' || true)
-[ -z "$bad" ] || { echo "$bad"; err "agy without --sandbox"; }
-bad=$(printf '%s\n' "$AG" | grep . | grep -v -- '--model' || true)
-[ -z "$bad" ] || { echo "$bad"; err "agy without --model"; }
+# 11. Only options.md names outside models, so a new release is one edit.
+bad=$(grep -nE 'gpt-[0-9]|gemini-([0-9]|helium|carbon|neon)' $INSTR | grep -v "^$SHARED/options.md:" | cut -d: -f1,2 || true)
+[ -z "$bad" ] || { echo "$bad"; err "model id outside options.md"; }
 
 # 12. Known stale strings in instruction files.
-bad=$(grep -nE 'Fable 5\.1|previously `gemini-4-argon-high`|Flat MRR' $INSTR || true)
+bad=$(grep -nE 'Fable 5\.[12]|Opus 5\.5|gemini-4-argon|gemini-3\.8-flash|receipt\.schema|grep_search|read_url|PowerShell table' $INSTR "$SHARED"/prompts/*.md | cut -d: -f1,2 | grep -v '/WHY.md:' || true)
 [ -z "$bad" ] || { echo "$bad"; err "stale string"; }
 
 # 13. Every shared file a SKILL.md names by relative path exists, and every
@@ -111,9 +99,20 @@ for f in $(find "$SKILLS" -name SKILL.md); do
   done
   grep -q '\.\./\.\./crosscheck-shared/gate\.md' "$f" || err "$f does not read ../../crosscheck-shared/gate.md first"
 done
-for name in $(grep -ohE '`(plan|review|decide|strategy|research|gemini|standing|probe)[a-z0-9-]*\.md`' $INSTR | tr -d '`' | sort -u); do
-  case "$name" in plan.md|plan-approved.md|gemini-schema-prompt.md) continue ;; esac  # run-folder files, not templates
-  [ -e "$SHARED/prompts/$name" ] || err "prompt template $name is named but missing from $SHARED/prompts/"
+for name in $(grep -ohE '[A-Za-z0-9_.<>-]+\.md' $INSTR | sort -u); do
+  case "$name" in
+    *"<"*|*">"*|[A-Z]*|SKILL.md|README.md) continue ;;
+    plan.md|plan-approved.md|ledger.md|state.md|brief.md|brief.src.md|pack.md|pack.src.md|public.md|public.src.md) continue ;; # run-folder files
+    claude.md|x-claude.md|x-codex*.md|x-gemini*.md|codex.*.md|gemini.*.md|sr-codex.md|sr-gemini.md|*.head.md|*.brief.md|*.lens.md|*.prompt.md) continue ;;
+    .head.md|.close.md|frozen.md|source.md|standing-risks.example.md|head.md|close.md|prompt.md|src.md|lens.md|YYYY-MM-DD-*) continue ;;
+  esac
+  [ -e "$SHARED/$name" ] || [ -e "$SHARED/prompts/$name" ] || err "$name is named but is neither a shared file nor a template"
+done
+for f in "$SHARED"/prompts/*.md; do
+  grep -qF "$(basename "$f")" $INSTR || err "$f is used by no skill"
+done
+for s in $(grep -ohE '\b[a-z-]+\.sh\b' $INSTR | sort -u); do
+  [ -e "$SHARED/bin/$s" ] || [ -e "scripts/$s" ] || err "$s is named but does not exist"
 done
 
 # 14. Published text is generic: no personal paths, names, company or repo
@@ -125,7 +124,7 @@ import pathlib, re, sys
 pat = re.compile(r"/Users/|Sameer|Social Champ|\bchamp\b|gpt-5\.6-sol", re.I)
 hits = []
 for f in sorted(pathlib.Path(".").rglob("*")):
-    if not f.is_file() or ".git" in f.parts or f.name == "LICENSE" or f.as_posix() == "scripts/check.sh":
+    if not f.is_file() or f.is_symlink() or ".git" in f.parts or f.name == "LICENSE" or f.as_posix() == "scripts/check.sh":
         continue
     if f.suffix not in {".md", ".sh", ".json", ".yml", ".yaml", ".txt"}:
         continue
@@ -134,7 +133,7 @@ for f in sorted(pathlib.Path(".").rglob("*")):
         if f.suffix == ".json" and re.search(r'"name": "Sameer Ahmed Khan"', line):
             continue
         if pat.search(line):
-            hits.append(f"{f}:{n}: {line.strip()[:80]}")
+            hits.append(f"{f}:{n}")
 if hits: print("\n".join(hits[:10]))
 sys.exit(1 if hits else 0)
 PY2

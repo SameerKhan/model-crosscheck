@@ -5,6 +5,73 @@ Dates are commit dates. Every entry since 1.2.1 was itself reviewed with
 `/tri-review` before it shipped; the findings that changed the release are
 noted where they mattered.
 
+## 3.0.0 (2026-12-22)
+
+Latest models, a choice before each run, and the risky steps moved from
+copied command lines into tested scripts. From a `/tri-review` of all seven
+skills at 2.17.0.
+
+**Breaking**
+
+- **Claude's seat is Opus 5.6 at effort high** in every skill. Anything else
+  stops with instructions, unless you say to go on.
+- **Windows needs WSL.** The PowerShell table, which was never tested, is
+  gone.
+- Plain-copy installs must replace `crosscheck-shared/` as a whole (README,
+  "Install").
+- `receipt.schema.json` is gone: `leg.sh` checks receipts and verdicts itself.
+
+**Models and choices**
+
+- Codex runs GPT-6.3 Astra at high. The model is now always passed: before,
+  it was whatever the CLI defaulted to.
+- Gemini runs Gemini 4 Carbon for plans and decisions, Gemini 4 Neon for
+  reviews and research. The old seats no longer exist, and the quota fallback
+  is gone because all Gemini models share one limit.
+- **One question before each run** picks the Codex and Gemini models, with a
+  default. Skip it with `defaults`, `fast`, `deep`, `codex=...`,
+  `gemini=...`, or a line in your CLAUDE.md. `options.md` is the only file
+  that names outside models.
+- A free preflight checks logins, models, retirement dates and Gemini quota.
+
+**Fixed: safety**
+
+- The secret scan said CLEAN when its pattern file was missing or empty. It
+  now fails closed.
+- Branch and file names could run as shell commands inside double quotes.
+- Codex reviewers still had connected apps, plugins, hooks, subagents and web
+  search. All are off. The `/tri-research` web auditor has no shell.
+- Gemini runs under session-only rules that deny commands, writes, MCP tools,
+  credential stores and `.env*` files. The skills no longer switch your MCP
+  servers off and on.
+- Secret-looking untracked files were read before you were asked.
+- A real secret is removed at the source, not only from the patch: the
+  built-in Codex review reads the repo itself.
+- `/tri-strategy` asks for one yes to the exact figures and quotes it sends.
+
+**Fixed: correctness**
+
+- A review of commits runs in a clean checkout, so uncommitted edits no longer
+  leak into it.
+- The stop check missed Gemini processes and could kill a healthy pass.
+- Two paused runs with the same name overwrote, then deleted, each other.
+- The co-coder hand-over left out new and staged files.
+- The unfilled-template check refused diffs that contained that text.
+- Every reply must end with a verdict, so one cut off halfway is caught.
+- `/tri-research`: Gemini cannot open web pages, so it audits saved copies and
+  searches for contradictions, and the report says so. "The minority wins if
+  its words are on the page" now also needs the words to match the claim's
+  exact terms.
+- `/tri-decide` and `/tri-strategy` classify with a first-match list, work
+  with two proposers, and no longer commit their own records.
+- Skill descriptions are quoted: a strict YAML parser rejected them.
+
+**Simpler**
+
+- `/dual-review` and `/tri-review` share one procedure (`reviewing.md`), the
+  plan skills another (`planning.md`). The near-copies had drifted.
+- `scripts/test-tools.sh` tests the scripts against stand-in CLIs, in CI.
+
 ## 2.17.0 (2026-12-09)
 
 Working rules for every run, in `crosscheck-shared/run.md`: briefs to

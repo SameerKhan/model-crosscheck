@@ -1,227 +1,144 @@
 ---
 name: tri-decide
-description: Decide an architecture or technology question with Claude, OpenAI Codex, and Google Gemini proposing independently and blind, then cross-examining each other's approaches. Produces a decision record: options, cruxes, what each bets on, a recommendation, and a revisit trigger, not a winner. Use when the user says "tri decide", "triple decide", "decide with all three", or faces a hard-to-reverse technical decision (datastore, framework, protocol, architecture, build-vs-buy).
+description: "Decide a hard-to-reverse technical question with Claude, OpenAI Codex and Google Gemini each proposing an approach blind, then cross-examining the others without names. Produces a decision record: options, what each bets on, the open questions that matter, a recommendation and a revisit trigger. You decide. Lets you pick the Codex and Gemini models first. Use when the user says 'tri decide', 'triple decide', 'decide with all three', or faces a choice of datastore, framework, protocol, architecture, or build versus buy."
 ---
 
 # Tri decide (Claude + Codex + Gemini)
 
-Three models propose an approach to the same problem **blind**, then
-cross-examine each other's proposals anonymized. The output is a decision
-record for the user to rule on, never a verdict this skill issues itself.
+Three models propose an approach to the same problem blind, then question
+each other's proposals without knowing whose is whose. The output is a record
+for the user to rule on, never a verdict.
 
-> **Sibling skills.** `/dual-review`, `/tri-review` and the rest name the
-> other skills in this set. Installed as the plugin, invoke them as
-> `/crosscheck:<name>`; as plain copies, as `/<name>`. Either way their
-> files sit next to this one, so "see /tri-review's Notes" means
-> `../tri-review/SKILL.md` relative to this skill's base directory.
-
-## The rule that makes this different from /tri-review
-
-**Agreement is NOT signal here.** In /tri-review, two models flagging the
-same line is strong evidence: the claim is checkable against the code. A
-design question has no ground truth, and these models share a training
-corpus: three of them saying "use Postgres and Redis" is one piece of
-conventional wisdom sampled three times, not three confirmations. Invert
-the instinct:
-
-- **Converge** → ask "what are all three of us missing?" explicitly. Fast
-  unanimity on a hard question means the question was under-specified or
-  everyone reached for the same default.
-- **Diverge** → that is the product. Something is genuinely
-  underdetermined, and that is where the user's judgment is needed.
-
-Never score the options numerically: manufactured precision, and it
-collides with the no-percentage-framing rule.
+**Agreement is not evidence here.** A design question has no ground truth,
+and three models trained on overlapping text saying "use Postgres" is one
+opinion sampled three times. When they agree, ask what all three are missing.
+When they differ, that is the product: it shows where the user's judgement is
+needed. Never score options with numbers; the precision would be invented.
 
 ## Before step 0: read the shared files
 
-Claude Code loads only this SKILL.md. Resolve `<shared dir>`: the absolute
-path of `<this skill's base directory>/../../crosscheck-shared` (Claude Code states a
-skill's base directory when it loads it). Write that absolute path in every
-command: commands run from the target repo, where a relative path would
-resolve against the repo. If the folder is missing, stop and say the
-install is incomplete (README, "Install").
+Only this file is loaded for you. `<shared dir>` is the absolute path of
+`<this skill's base directory>/../../crosscheck-shared`; write it out in full in every
+command, because commands run from the target repo. If
+`../../crosscheck-shared/gate.md` is missing, stop: the install is incomplete (README,
+"Install"). Read these in full now; their rules are part of this skill:
 
-Before step 0 (and before step 1), Read each of these files in full;
-their rules are part of this skill:
+- `<shared dir>/gate.md`
+- `<shared dir>/options.md`
+- `<shared dir>/run.md`
+- `<shared dir>/codex.md`
+- `<shared dir>/gemini.md`
+- `<shared dir>/egress.md`
 
-- `<this skill's base directory>/../../crosscheck-shared/gate.md`
-- `<this skill's base directory>/../../crosscheck-shared/run.md`
-- `<this skill's base directory>/../../crosscheck-shared/codex.md`
-- `<this skill's base directory>/../../crosscheck-shared/gemini.md`
-- `<this skill's base directory>/../../crosscheck-shared/egress.md`
+Installed as a plugin, the other skills named here are
+`/crosscheck:<name>`; as plain copies, `/<name>`.
 
-Prompt templates, in `<shared dir>/prompts/`
-(filled per egress.md, "Prompt templates"): `probe.md`,
-`gemini-read-preamble.md`, `decide-propose.md`, `decide-crossexam.md`.
+## 0. Is this worth three models?
 
-**Legs.** Claude: a proposal, the cruxes, the record (the weakest link
-caps the run, hence the gate). Codex and Gemini: one blind proposal each,
-then one cross-examination. Both read the repo to ground their claims,
-sandboxed read-only.
+Do the gate check (gate.md). Then take the first line that fits, and say
+which one out loud:
 
-## Step 0: the gate, then the "don't use me" gate
+1. **It rests on an unchecked claim** about what a platform, vendor or
+   subsystem can do. Check it now, before any brief: the vendor's own docs
+   (never memory), the code, the real data shape, read-only. An app having a
+   feature does not mean its API does. Then start this list again. Many
+   questions dissolve here.
+2. **Hard to reverse:** a data shape, a queue or message contract, a public
+   API, vendor lock-in, a migration, anything other repos build on. Do every
+   step.
+3. **Medium:** undone within a sprint, but touches revenue, a data shape or
+   more than one repo. Skip step 4 and say so.
+4. **Cheap to reverse:** say so and stop. Pick one and move.
 
-Run the gate check (gate.md). Then classify the decision against the
-three-gates bar (verified premise, scope, reversible) and say the class
-out loud:
+For 2 and 3: preflight, then the menu or the stated choices (options.md).
 
-- **Reversible and cheap** (two-way door, swap in a day, no migration, no
-  external contract): **say so and stop.** Recommend picking and moving.
-- **Hard to reverse** (data shape, queue or message contract, public API
-  shape, vendor lock-in, anything other repos build on, anything with a
-  migration cost): proceed. Message and queue shapes are often the sharpest
-  one-way doors: a payload change lands in every consumer, and nothing in
-  one repo shows them.
-- **Medium stakes** (reversible within a sprint, but touching revenue,
-  a data shape, or more than one repo): proceed, and step 4 may be
-  skipped (Notes).
-- **Premise unverified** (it rests on an unchecked claim about what a
-  platform API, vendor or subsystem can do): step 0b first.
+## 1. The brief
 
-## Step 0b: verify the premise, before any brief or vendor call
+Make the run folder (run.md) and record `<repo root>`. Write one brief,
+`<run folder>/brief.src.md`, the same for all three: different briefs create
+false disagreement. First line `# <title>`. Then: the decision as a scoped
+question; hard constraints (stack, team, time, what was tried and why it
+failed); pointers into the code; what "this worked" looks like in six months.
+A brief without constraints gets three blog posts back.
 
-Check the unchecked claim with the tools Claude has: WebFetch the vendor's
-own docs (never a model's memory of API capability), read the code (`rg`,
-`ast-grep`), query real data shapes (a database tool, read-only). In-app ≠ API.
-Then re-classify; half of these dissolve. Nothing has gone to a vendor
-yet.
-
-## Step 1: freeze the brief
-
-Create the run folder (run.md, skill name `tri-decide`) and record
-`<repo root>`. Write ONE brief, `<run folder>/brief.md`, the **identical
-file for all three legs** (different briefs manufacture divergence). Its
-first line is `# <title> (brief, nonce <8 hex characters>)`, the nonce
-from `openssl rand -hex 4`, so Gemini's READ receipt proves the read. It
-holds: the decision as a scoped question; hard constraints (stack, team,
-timeline, non-negotiables, what was tried and why it failed); code and
-context pointers, so proposals are grounded in this repo; and what "this
-worked" looks like in 6 months. A brief without constraints yields three
-blog-post answers; most of this skill's value is created here.
-
-The brief obeys egress.md: other private repos by neutral label unless
-the user has said otherwise, aggregates not customer rows, no secrets.
-Record its sha256 and secret-scan it (run.md).
-
-## Step 2: blind proposals, in parallel
-
-Build both prompt files:
+If it needs revenue, customer counts or customer quotes, list the exact
+figures and quotes and get one yes from the user before anything is sent
+(egress.md). Then freeze and scan it:
 
 ```bash
-cd "<run folder>" && umask 077 && cat "<shared dir>/prompts/decide-propose.md" brief.md > codex.prompt.md
+bash "<shared dir>/bin/freeze.sh" "<run folder>/brief.src.md" "<run folder>/brief.md" && bash "<shared dir>/bin/scan.sh" "<run folder>/brief.md"
 ```
 
-For Gemini, fill `gemini-read-preamble.md` with the brief's absolute path
-into `gemini.head.md`, then:
+## 2. Blind proposals, in parallel
 
-```bash
-cd "<run folder>" && umask 077 && cat gemini.head.md "<shared dir>/prompts/decide-propose.md" > gemini.prompt.md && { grep -c '<FILL:' gemini.prompt.md || true; }
-```
+`<prompts>` is `<shared dir>/prompts`. Fill `gemini-read-preamble.md` with the
+brief's path as `gemini.head.md`.
 
-Run the Codex probe (codex.md) and the Gemini preflight (gemini.md), then
-launch both legs in the background FIRST, each as a Bash call with
-`run_in_background: true`, noting each task id:
+| `<name>` | Parts for `join.sh` | Receipt | `--verdict` |
+|---|---|---|---|
+| `codex` | `<prompts>/decide-propose.md` `@brief.md` | none | `PROPOSED` |
+| `gemini` | `gemini.head.md` `<prompts>/decide-propose.md` | `brief.md`, prefix `READ: ` | `PROPOSED` |
 
-- Codex: codex.md, "Prompted pass", `<dir>` = `<repo root>`,
-  `<name>` = `codex`.
-- Gemini: gemini.md, "The command", `<dir>` = `<repo root>`,
-  `<name>` = `gemini`, `<timeout>` = 12m (20m on the fallback seat).
+Launch both from `<repo root>` (run.md); Gemini also gets
+`--read "<run folder>/brief.md"`. Then write Claude's own proposal, answering
+the same prompt, to `<run folder>/private/claude.md` before opening theirs.
+Afterwards run `freeze.sh --check "<run folder>/brief.md"`.
 
-Then write Claude's own proposal to `<run folder>/claude.md`, answering
-the same ask (`decide-propose.md`), **without opening their output
-files**. Blindness is on Claude to preserve. The self-adversarial half of
-the ask does more work than the cross-model comparison.
+## 3. Find the questions that matter
 
-Validity per codex.md and gemini.md: Codex's `Verdict: PROPOSED`;
-Gemini's `READ:` receipt with the brief's nonce. A failed leg gets one
-retry; still missing → Notes, "One CLI down". Check the brief's sha256 is
-unchanged (run.md).
+For each real difference, write the **crux**: the factual question that would
+settle it. Answer the cheap ones with the tools at hand (vendor docs, a
+read-only query, a code search, usage data). A crux nobody can answer is a
+finding: the decision rests on something unknown. Carry it forward.
 
-## Step 3: extract cruxes and resolve the cheap ones
+## 4. Cross-examination, one round
 
-For each real divergence, write the **crux**: the factual question that
-would collapse it. Then answer the cheap ones with the tools Claude
-actually has: WebFetch the vendor's own docs, a read-only database
-query for real data shapes and counts, `rg` / `ast-grep` for call sites,
-whatever cross-repo search the project has for anything crossing a queue
-or event boundary, analytics, billing and support tools when the crux is
-about user or revenue behaviour rather than code.
+For each outside leg write `x-codex.src.md` and `x-gemini.src.md` in the run
+folder. First line `# <title>, cross-examination`. Then, under these headings:
+THE BRIEF; YOUR ORIGINAL PROPOSAL (that leg's own: each call starts fresh);
+APPROACH A and APPROACH B (the other two, with every hint of who wrote them
+removed); FACTS VERIFIED SINCE (step 3, minimized per egress.md). With only
+two proposers there is only an APPROACH A: say so in the file. Freeze each to
+`x-codex.md` and `x-gemini.md`, and scan them. Fill the Gemini preamble with
+that path as `x-gemini.head.md`.
 
-Unresolved cruxes are a finding, not a gap: they mean the decision rests
-on something genuinely unknown. Carry them forward.
+| `<name>` | Parts | Receipt | `--verdict` |
+|---|---|---|---|
+| `x-codex` | `<prompts>/decide-crossexam.md` `@x-codex.md` | none | `CHANGED\|UNCHANGED` |
+| `x-gemini` | `x-gemini.head.md` `<prompts>/decide-crossexam.md` | `x-gemini.md`, prefix `READ: ` | `CHANGED\|UNCHANGED` |
 
-## Step 4: anonymized cross-examination (one round only)
+Claude does the same against the other two, in
+`<run folder>/private/x-claude.md`, before opening the replies. One round,
+then stop: there is nothing to converge on, and a second round only drifts.
 
-For each external leg, write a material file with the Write tool
-(`<run folder>/x-codex.md`, `<run folder>/x-gemini.md`). First line:
-`# <title> cross-examination (nonce <8 hex characters>)`. Then, under
-these headings: THE BRIEF (verbatim); YOUR ORIGINAL PROPOSAL (that leg's
-own step-2 proposal: each call is a fresh session, so without it "yours"
-means nothing); APPROACH A and APPROACH B (the other two proposals,
-**stripped of attribution**: models defer to named authorities, so never
-"Claude's approach"); FACTS VERIFIED SINCE (the step-3 crux facts,
-**minimized per egress.md**: aggregates, not customer-level rows or
-quotes with names, emails, company names or IDs; for cross-repo facts,
-repo, path and direction only, never matched code lines; never secrets).
-Secret-scan both files.
+## 5. The decision record
 
-```bash
-cd "<run folder>" && umask 077 && cat "<shared dir>/prompts/decide-crossexam.md" x-codex.md > x-codex.prompt.md
-```
+Run the gate check again. Write the record in the run folder:
 
-For Gemini, fill `gemini-read-preamble.md` with the path of `x-gemini.md`
-into `x-gemini.head.md`, then
-`cd "<run folder>" && umask 077 && cat x-gemini.head.md "<shared dir>/prompts/decide-crossexam.md" > x-gemini.prompt.md`.
-Launch both as in step 2, with `<name>` = `x-codex` and `x-gemini`.
-Claude does the same against the other two, written to
-`<run folder>/x-claude.md` before opening their replies. **One round, then
-stop**: there is no SOUND verdict to converge toward, and round two is
-drift.
+1. The decision and its class from step 0.
+2. The options: approach, what it bets on, its worst downside in the
+   proposer's own words.
+3. Where they agreed, marked as an unexamined default, and what all of them
+   may be missing.
+4. The cruxes: settled (evidence and source) and open (what would settle
+   them).
+5. Who changed their mind in step 4, and over what.
+6. A recommendation, saying which option is Claude's. Check that one hardest:
+   Claude wrote it and ran the comparison.
+7. A revisit trigger: something observable ("a second customer asks for X"),
+   never only a date.
+8. The models and efforts used, and any leg missing or retried.
 
-## Step 5: the decision record
+Show it to the user and ask for their ruling and where to save it: the
+repo's own place for decision records if it has one. Add their choice and
+reasons, save it there, and do not commit it unless asked.
 
-A dated decision record (ADR). Use the repo's existing ADR location if it
-has one; otherwise `docs/decisions/YYYY-MM-DD-<slug>.md`, and say where
-you put it:
+## 6. Close
 
-1. **Decision + class** (from step 0).
-2. **Options**: one section each: approach, what it bets on, strongest
-   downside in the proposer's own words.
-3. **Convergence** + the explicit "what might we all be missing" answer.
-   Flag agreement as *unexamined default* until challenged.
-4. **Cruxes**: resolved (evidence + source) and unresolved (what it would
-   take).
-5. **What changed in cross-examination**: who moved, on what.
-6. **Recommendation, with the conflict of interest stated**: Claude
-   authored one option AND ran the comparison. Name which is Claude's, and
-   fact-check Claude's own option hardest.
-7. **Revisit trigger**: the concrete observation that reopens this ("if X
-   exceeds N", "second enterprise asking for Y"), never a date alone.
-8. **Legs**: which models ran (the Gemini seat, and the default seat's
-   reset time on a fallback), any leg missing or retried.
+Clean up (run.md), and write the run-log line if there is a log. If this
+leads to a build, /tri-plan is next, then /tri-review.
 
-Run the gate check once more (gate.md), then present it as a decision for
-the user to rule on. **This skill does not decide.** Record their choice and
-reasoning in the ADR afterwards (the reasoning is what a future reader
-needs).
-
-## Step 6: close
-
-Cleanup (run.md) once the record is written, success or failure: the run
-folder holds the brief, proposals and crux facts. If the user named a run-log file,
-append its line (run.md): legs and models, calls and wall-clock minutes per pass, whether
-step 4 ran, how many legs changed their recommendation.
-
-## Notes
-
-- **One CLI down** → say so, offer the two-model version, and state
-  plainly that divergence has no tiebreaker with only two proposers.
-- **Medium-stakes decision** (step 0's definition) → one blind round and the record is enough;
-  skip step 4 and say that you skipped it.
-- **Step-3 crux facts are unreviewed**: Claude fetches them and nobody
-  checks. If several public facts are load-bearing, run /tri-research on
-  them; it leaves first-party facts (billing, database, support) to
-  Claude alone, so re-derive those by a second query path.
-- **Close the loop**: if the decision produces an implementation,
-  /tri-plan then /tri-review are the next gates.
+**A leg missing after its retry:** go on with two, call it a two-model
+decision, and say that two proposers have no tiebreaker. **Facts from step 3
+are checked by Claude alone:** when several public ones carry the decision,
+run /tri-research on them; re-derive internal ones by a second route.

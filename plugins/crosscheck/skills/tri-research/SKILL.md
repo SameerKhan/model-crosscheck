@@ -1,308 +1,179 @@
 ---
 name: tri-research
-description: Research a factual question with Claude, OpenAI Codex, and Google Gemini: Claude gathers and writes a claim ledger (every number dated and sourced), the other two re-fetch the sources and try to break it, then Claude re-verifies every disputed row against the page. Produces one ledger where every claim carries a status, confirmed by N auditors, corrected, disputed, unverified, unsourced, or single-source, rather than three merged reports. Use when the user says "tri research", "triple research", "verify these numbers", or before external facts (competitor pricing, platform capability, market claims) become load-bearing in a memo or a hard-to-reverse decision.
+description: "Check facts before you rely on them: Claude gathers a ledger of claims, each with its source, date and literal quote, then OpenAI Codex re-opens every source and Google Gemini audits the saved pages and searches for contradictions, and every disputed row is settled by re-reading the page. Produces one ledger with a status on every claim. Lets you pick the Codex and Gemini models first. Use when the user says 'tri research', 'triple research', 'verify these numbers', or before outside facts (competitor pricing, platform capability, market claims) carry a memo or a hard-to-reverse decision."
 ---
 
 # Tri research (Claude + Codex + Gemini, one ledger)
 
-The **evidence layer** for the family. /tri-plan, /tri-decide and
-/tri-strategy all assume the facts they reason over are right. This is the
-only skill that checks them, and only the public ones (step 1).
+The other skills assume the facts they reason over are right. This one checks
+the public ones.
 
-> **Sibling skills.** `/dual-review`, `/tri-review` and the rest name the
-> other skills in this set. Installed as the plugin, invoke them as
-> `/crosscheck:<name>`; as plain copies, as `/<name>`. Either way their
-> files sit next to this one, so "see /tri-review's Notes" means
-> `../tri-review/SKILL.md` relative to this skill's base directory.
-
-## The rule that makes this different from /tri-decide
-
-**Agreement IS signal here**, the inverse of the decision skills. A design
-opinion has no ground truth, so three models agreeing is one prior sampled
-three times. A research claim has ground truth: a URL, a string on a page,
-a query result. Two legs independently re-fetching and quoting the same
-literal string is real confirmation.
-
-**But majority is not truth.** Measured 2026-08-23, all three asked for
-Buffer's cheapest paid plan from `buffer.com/pricing`:
-
-| Leg | Answer | Verdict |
-|---|---|---|
-| Gemini | "$6 / month per channel" monthly; "$5 / month per channel" annual | complete and correct |
-| Codex | "$5/month per channel, billed annually at $60/year" | true, but only the annual term |
-| Claude (WebFetch) | "Monthly billing: $5/month per channel … Annual billing: $60/year" | wrong, and self-contradictory: "save 2 months" cannot follow from $5 × 12 = $60 |
-
-One leg answered the question asked. The other two both produced the token
-**$5** from *different billing terms*, so a merge that counted agreement
-would have collapsed two different claims into one confident, wrong monthly
-price. Hence step 4: **the tiebreak is the source, never the vote.**
-
-What failed was **interpretation, not fetching**: every leg loaded the
-page, but the pricing toggle defaults to annual and each leg silently
-answered a slightly different question. That is why the ledger demands
-literal strings, not readings.
-
-/tri-strategy's evidence pack and /tri-decide's crux facts are otherwise
-a Claude monopoly: the other legs are forbidden from inventing numbers, so
-a wrong figure propagates through both critiques untouched. This skill
-reviews that layer.
+**Agreement is evidence here**, unlike in the decision skills: a claim has a
+page behind it, and two models finding the same words on that page is real
+confirmation. **But the majority is not the truth.** In a live test all three
+read the same pricing page. Two answered "$5", one for the monthly price and
+one for the annual price; only the third gave both correctly, and monthly was
+$6. Counting votes would have produced a confident wrong number. Nothing
+failed to load: each read a slightly different question into the page. So the
+ledger holds literal strings, and disputes are settled by the page, never by
+the count.
 
 ## Before step 0: read the shared files
 
-Claude Code loads only this SKILL.md. Resolve `<shared dir>`: the absolute
-path of `<this skill's base directory>/../../crosscheck-shared` (Claude Code states a
-skill's base directory when it loads it). Write that absolute path in every
-command: commands run from the target repo, where a relative path would
-resolve against the repo. If the folder is missing, stop and say the
-install is incomplete (README, "Install").
+Only this file is loaded for you. `<shared dir>` is the absolute path of
+`<this skill's base directory>/../../crosscheck-shared`; write it out in full in every
+command, because commands run from the target repo. If
+`../../crosscheck-shared/gate.md` is missing, stop: the install is incomplete (README,
+"Install"). Read these in full now; their rules are part of this skill:
 
-Before step 0 (and before step 1), Read each of these files in full;
-their rules are part of this skill:
+- `<shared dir>/gate.md`
+- `<shared dir>/options.md`
+- `<shared dir>/run.md`
+- `<shared dir>/codex.md`
+- `<shared dir>/gemini.md`
+- `<shared dir>/egress.md`
 
-- `<this skill's base directory>/../../crosscheck-shared/gate.md`
-- `<this skill's base directory>/../../crosscheck-shared/run.md`
-- `<this skill's base directory>/../../crosscheck-shared/codex.md`
-- `<this skill's base directory>/../../crosscheck-shared/gemini.md`
-- `<this skill's base directory>/../../crosscheck-shared/egress.md`
+Installed as a plugin, the other skills named here are
+`/crosscheck:<name>`; as plain copies, `/<name>`.
 
-Prompt templates, in `<shared dir>/prompts/`
-(filled per egress.md, "Prompt templates"): `probe.md`,
-`research-audit.md`, `research-gemini-wrapper.md`.
+## 0. Is this worth three models?
 
-## Step 0: the gate, then the "don't use me" gate
+Do the gate check (gate.md). Then take the first line that fits:
 
-Run the gate check (gate.md). Then:
+1. **The facts will carry a hard-to-reverse decision or a memo others act
+   on**, or /tri-strategy or /tri-decide is next: do every step.
+2. **One fact with one authoritative source:** open it and stop.
+3. **The decision is cheap to reverse:** research it alone and stop.
+4. **Fewer than about 8 claims, none contested:** open each source twice
+   yourself and stop.
+5. **Otherwise** (many claims, or marketing claims such as "X supports Y",
+   prices, market sizes): do every step.
 
-- **One fact, one authoritative source, uncontested** (what our own docs
-  say, what shipped in a changelog): **WebFetch it and stop.**
-- **Research feeding a reversible call** (which blog topic, which subject
-  line, which of two vendors to trial): do it solo and stop.
-- **Under about 8 load-bearing claims, none of them contested**: fetch
-  them twice yourself and stop. The cost is justified by claim count and
-  by how marketing-shaped the claims are.
-- **Proceed when** the facts become load-bearing in a hard-to-reverse
-  decision or a memo others will act on; when the claim is
-  marketing-shaped (a competitor's capability, "X supports Y", pricing
-  tiers, category statistics); or when /tri-strategy or /tri-decide is
-  next and the pack has to hold.
+A competitor's feature page is a marketing claim; its API reference is the
+fact. When they differ, record both and say which one matters here.
 
-**In-app ≠ API applies hardest here.** A competitor's feature page is a
-marketing claim; their API reference is the fact. When the two disagree,
-the ledger records both and says which one the decision depends on.
+For 1 and 5: preflight, then the menu or the stated choices (options.md).
 
-## Step 1: scope the question, then divide the search surface
+## 1. Scope it, and split the surface
 
-Write the question scoped, with a horizon, plus **what each claim will be
-used for**: a claim nothing depends on does not belong in the ledger.
+Write the question, its horizon, and what each claim will be used for. A
+claim nothing depends on stays out of the ledger.
 
-Then assign each leg a **surface**. Claude still writes the whole ledger;
-the auditors do not research the question. The surface scopes the
-**coverage question** each auditor answers in step 3 ("what is missing on
-your surface"), which stops their gap-finding from being three models
-reciting the same top 10:
+Claude writes the whole ledger. Each auditor also answers "what is missing?"
+for one surface, so that they do not all name the same ten results:
 
-| Leg | Surface it is accountable for |
-|---|---|
-| **Claude** | first-party: billing, the product database, analytics, support, search-console data, your own repo and docs. Claude searches this one; nobody audits it. |
-| **Codex** | primary vendor sources: API references, changelogs, pricing pages, developer terms, status pages |
-| **Gemini** | third-party: G2/Capterra, Reddit and forums, news, review sites, competitors' customers |
+| Leg | Surface | Method |
+|---|---|---|
+| Claude | internal: billing, product data, analytics, support, your own docs. Nobody audits these | n/a |
+| Codex | primary vendor sources: API references, changelogs, price pages, terms | open the row's URL yourself and read the live page |
+| Gemini | third parties: review sites, forums, news, the vendors' customers | read the saved copy of the page, `<pages>/<row ID>.txt`, with read_file, then use search_web to look for a newer or contradicting source |
 
-Rotate across runs and **record the pairing**.
+## 2. The ledger
 
-State the asymmetry out loud: **no external leg has MCP servers** (every
-Codex call passes `--ignore-user-config`; for Gemini, run the MCP step in
-gemini.md, "MCP servers", before its first call). First-party
-rows therefore cannot be re-derived by any auditor: they are Claude-only,
-never sent to an external leg, and step 6 labels them `UNVERIFIED`.
+Make the run folder (run.md), with `codex-cwd`, `gemini-cwd` and `pages` in
+it. Write `<run folder>/ledger.md`:
 
-## Step 2: the claim ledger
-
-Create the run folder (run.md, skill name `tri-research`). Write ONE
-ledger, `<run folder>/ledger.md`, a markdown table with one row per
-load-bearing claim:
-
-| ID | Claim | Value | As of | Source URL / query | How obtained + literal string |
+| ID | Claim | Value | As of | Source URL or query | How obtained, literal string |
 |---|---|---|---|---|---|
-| R1 | Buffer Essentials, monthly billing | $6/mo/channel | 2026-08-23 | https://buffer.com/pricing | WebFetch, "$6 per month per channel" |
+| R1 | Example Basic plan, monthly billing | $6 per channel per month | 2026-08-23 | https://example.com/pricing | fetched, "$6 / month per channel" |
 
-Rules, each of which exists because of a specific failure:
+- **Quote the page, not your reading of it.**
+- **Nothing from memory.** Known but not fetched is `UNSOURCED`: a target for
+  the auditors, not a fact.
+- **One claim per row.** A row with "and" in it is two rows.
+- **A price has a unit, a currency and a billing term**, or it is not a fact.
+- **Include the rows you are sure of.** That is where misses hide.
 
-- **Quote the literal string, never your reading of it.** The Buffer miss
-  was an interpretation error on a page all three fetched correctly.
-- **No row may be sourced to recall.** Anything known but not fetched is
-  `UNSOURCED` and goes to the critics as a target, not as a fact.
-- **One claim per row.** A row containing "and" is two rows.
-- **Numbers carry units, currency, and a billing term.** A price without a
-  term is not a fact.
-- **Include the rows you expect to survive.** The critics need a baseline,
-  and the claims you are surest of are exactly where the misses hide.
+## 3. The audit, in parallel
 
-## Step 3: refutation, in parallel
+**Public rows only.** Internal rows (billing, product data, analytics,
+support, anything about customers) never go to an auditor, because both can
+reach the web. Write the public rows to `<run folder>/public.src.md`, first
+line `# <question>, public claims`. No public rows: skip to step 5 and say
+the whole ledger is Claude's alone.
 
-The legs are **not** researching the question. They are trying to break the
-ledger.
-
-**Split the ledger first.** Only public-source rows go to the auditors.
-First-party rows (billing, a production database, analytics, a support
-inbox, anything carrying customer data) stay out of both audit files: a web-enabled auditor is an
-exfiltration path (Notes). If no public rows remain, skip step 3 and say
-the whole ledger is Claude-only.
-
-**Build the audit files**, each auditor in its own empty directory, never
-in a repo. Write `<run folder>/ledger-public.md` (the public rows only,
-same header) and fill `research-audit.md` twice with each auditor's
-surface (`brief-codex.md`, `brief-gemini.md`), and
-`research-gemini-wrapper.md` with the absolute path of
-`<run folder>/gemini/audit-gemini.md` (`gemini.prompt.md`), then:
+**Save the pages.** Gemini cannot open a URL. For each public row with a URL,
+save the page's full text as fetched to `<run folder>/pages/<row ID>.txt`,
+first line the URL and the date. Save the page, not an extract: an extract
+carries Claude's reading of it. Codex opens every page live, so a wrong copy
+shows up as the two disagreeing.
 
 ```bash
-cd "<run folder>" && umask 077 && mkdir -p codex-cwd gemini && cat brief-codex.md ledger-public.md > audit-codex.md && cat brief-gemini.md ledger-public.md > gemini/audit-gemini.md && { grep -c '<FILL:' audit-codex.md gemini/audit-gemini.md gemini.prompt.md || true; }
+bash "<shared dir>/bin/freeze.sh" "<run folder>/public.src.md" "<run folder>/public.md" && bash "<shared dir>/bin/scan.sh" "<run folder>/public.md" "<run folder>/pages/"*.txt
 ```
 
-Every count must be `0`. The brief and the rows travel in one file:
-`codex exec -` treats stdin as its entire prompt, so piping the bare
-ledger sends a table with no instructions, and Codex summarises it instead
-of auditing it. Record the sha256 of both audit files and secret-scan them
-(run.md).
+A hit in a saved page is usually sample code, but follow run.md, "Secret
+scan". Fill `research-audit.md` once per auditor with its method and surface
+(`codex.brief.md`, `gemini.brief.md`; `<pages>` written out in full), and
+`gemini-read-preamble.md` with the path of `public.md` (`gemini.head.md`).
 
-**Launch.** Run the Gemini MCP step (gemini.md, "MCP servers"), the
-Codex probe (codex.md) and the Gemini preflight
-(gemini.md), then both legs in the background, each as a Bash call with
-`run_in_background: true`, noting each task id:
+| `<name>` | `--dir` | Parts for `join.sh` | Receipt | `--verdict` | Also |
+|---|---|---|---|---|---|
+| `codex` | `<run folder>/codex-cwd` | `codex.brief.md` `@public.md` | `public.md`, prefix `READ: ` | `AUDITED` | `--web` |
+| `gemini` | `<run folder>/gemini-cwd` | `gemini.head.md` `gemini.brief.md` | `public.md`, prefix `READ: ` | `AUDITED` | `--read` for `public.md` and for `pages` |
 
-- Codex: codex.md, "Web auditor" (it runs from `<run folder>/codex-cwd`,
-  an empty directory; its audit arrives on stdin).
-- Gemini:
+Launch both (run.md). A reply counts only if it has exactly one line for each
+row ID and no others; missing IDs go in one retry holding just those rows. If
+every row comes back UNVERIFIABLE, the setup failed: check it and retry once.
+A verdict with no quoted string is `UNVERIFIED`, however sure it sounds.
+Afterwards run `freeze.sh --check "<run folder>/public.md"`.
 
-```bash
-cd "<run folder>/gemini" && umask 077 && agy --sandbox --model <gemini-seat> --print-timeout 12m -p "$(cat "<run folder>/gemini.prompt.md")" > "<run folder>/gemini.out" 2> "<run folder>/gemini.log"
-```
+## 4. Settle by the page
 
-  (`--print-timeout 20m` on the fallback seat). Gemini runs from a directory holding
-  only its audit file.
+Claude re-opens **every row that not every auditor confirmed**, every row
+where the quoted strings differ, and every `UNSOURCED` row, and reads the
+words. A corrected value counts only once Claude has read it on the page.
 
-**Validity** per codex.md and gemini.md, plus: both replies open with the
-`READ:` receipt (the first public row's Claim, verbatim) and give **one
-line per row ID** (prose merges are exactly where an unsourced number
-survives). A leg that dies on a permission error, or marks every row
-UNVERIFIABLE, is a setup failure, not an audit result: for Gemini, stop
-and tell the user which cited domains need a `read_url` rule; they add them
-themselves, then re-run the leg once (gemini.md, "Permissions"). Claude never
-edits the Gemini settings file. Anti-pattern to grep for: "looks right" with no URL. A
-row whose verdict carries no fetched URL is UNVERIFIED, however
-confidently asserted.
+- **All agree on the string, and it fits the claim:** confirmed.
+- **They differ:** the reading whose words are on the page **and match the
+  claim's exact terms** (plan, billing term, unit, currency, region) wins,
+  even with one leg behind it. Words that are on the page but answer a
+  different term settle nothing.
+- **One URL shows different people different things** (a toggle, region
+  pricing, an A/B test): name the variant each one saw.
+- **Still open:** `DISPUTED`, with both readings and what would settle it.
+  Never average two numbers.
 
-## Step 4: resolve: the source, never the vote
+## 5. What is missing, one round
 
-Claude re-fetches **every row that did not come back CONFIRMED by every
-auditor that saw it** (any CORRECTED, UNVERIFIABLE or missing line), every
-row where the auditors' strings differ, and every UNSOURCED row,
-**itself**, and reads the literal string. An auditor's corrected value is
-adopted only after Claude has read it on the page.
+Merge the auditors' "missing" lists, run the searches worth running, add the
+rows as `SINGLE-SOURCE`. If one of them could carry the decision by itself,
+send just those rows through steps 3 and 4 once more (new pass names); it
+then takes the status it earns. Write down what was named and not searched: a
+silent gap reads as coverage.
 
-- **Every leg, the same quoted string** → CONFIRMED.
-- **Majority against minority** → re-fetch. If the minority's string is on
-  the page, **the minority wins.** (Buffer. Every time.)
-- **Different strings from one URL** → both legs may have fetched
-  honestly. Pages render per fetcher: JS toggles, geo pricing, live A/B
-  tests. Resolve by naming which variant was served, not by voting.
-- **Still unresolved** → stays DISPUTED, carrying both readings and what
-  would settle it. **Never average two numbers.**
+## 6. The result
 
-## Step 5: the coverage gap (one round)
+Run the gate check again. Then, dated at the top:
 
-Take the "what's missing" lists from the auditors that ran (none if step 3
-was skipped, one if a CLI was down; name each surface no auditor covered
-in the coverage line of step 6), dedupe against the ledger, run
-the searches worth running, add the rows. **One round, stop.** Anything
-named and deliberately not run gets written down: a silent gap reads as
-coverage.
-
-**Rows added here are unaudited**: both auditors finished before they
-existed. Mark every one `SINGLE-SOURCE` and keep the mark in the final
-ledger. Letting one-pair-of-eyes rows inherit a verified ledger's
-credibility is the quiet way this skill starts lying. Send them back for
-a second audit pass only if one of them is load-bearing enough to carry
-the decision by itself.
-
-## Step 6: output
-
-Rewrite the ledger with a Status column, under a short brief:
-
-1. **The question**, and what the claims will be used for.
-2. **The verified ledger**, source and date per row. Closed vocabulary;
-   every row gets exactly one:
+1. The question, and what the claims are for.
+2. The ledger, every row with exactly one status:
 
    | Status | Meaning |
    |---|---|
-   | `CONFIRMED-BY-N` | N auditors re-fetched and quoted the same string |
-   | `CORRECTED` | a re-fetch changed the value, and Claude read the new value on the page; carries old → new |
-   | `DISPUTED` | readings conflict and re-fetching did not settle it |
-   | `UNVERIFIED` | Claude sourced it, no auditor could reach it (paywall, geo-block, login, or a first-party row withheld from them) |
-   | `UNSOURCED` | nobody fetched it: recall wearing a citation |
-   | `SINGLE-SOURCE` | added in step 5, after the auditors finished |
+   | `CONFIRMED-BY-N` | N auditors found words that support the claim as written |
+   | `CORRECTED` | the value changed, and Claude read the new one on the page; show old and new |
+   | `DISPUTED` | re-reading did not settle it |
+   | `UNVERIFIED` | Claude sourced it and no auditor could check it: paywall, login, region block, or an internal row |
+   | `UNSOURCED` | nobody fetched it |
+   | `SINGLE-SOURCE` | added in step 5 and not audited |
 
-   Keep the last three visible. They are the map of where the ledger is
-   weakest, and burying them is how a verified-looking doc carries an
-   unchecked number.
-3. **What changed in verification**: every corrected row, old → new, and
-   which leg caught it. This is the skill's scoreboard. If nothing changed,
-   say that plainly; it is the cheapest signal that the next run can be
-   shorter.
-4. **Coverage**: surfaces searched, surfaces not, which rows only Claude
-   ever touched, and which models ran (the Gemini seat, and the default seat's
-   reset time on a fallback).
-5. **Disclosure**: Claude wrote the ledger *and* judged the disputes.
+   Keep the last three in view. They show where the ledger is weak.
+3. What the audit changed: each corrected row and who caught it.
+4. Coverage: surfaces searched and not, rows only Claude touched, the models
+   and efforts used, and that Gemini read saved copies, not live pages.
+5. That Claude both wrote the ledger and judged the disputes.
 
-Date it prominently: a ledger goes stale, and competitor pricing goes
-stale fast. Run the gate check once more (gate.md) before handing it over.
+**Handing over.** /tri-strategy takes these numbers into its pack and
+/tri-decide into its facts, minimized (egress.md); both still need their own
+brief. In the same session, pass the ledger on directly. For a later one, save
+a minimized copy where the user says (a folder they name, outside every repo)
+and tell them the path: whoever uses it deletes it afterwards. Ask before
+saving a ledger into a repo.
 
-**Hand-over.** The ledger is an input, not the whole of the next skill's
-work. For /tri-strategy it supplies the evidence pack's numbers, minimized
-per tri-strategy step 1 (first-party rows become aggregates with
-identifiers stripped before anything goes to a vendor); tri-strategy still
-adds the scoped decision, the constraints, the success metric and the
-asymmetry note. For /tri-decide it supplies crux facts, minimized the same
-way. If the next skill runs later, write the minimized ledger to
-`<run folder>/ledger-min.md` and copy only that before cleanup, to a private
-directory the user names outside every repo (run.md, "Pausing"; if they
-name none, hand the ledger over in this session instead):
+## 7. Close
 
-```bash
-umask 077 && mkdir -p "<paused dir>/<slug>" && cp "<run folder>/ledger-min.md" "<paused dir>/<slug>/ledger-min.md"
-```
+Clean up (run.md), and write the run-log line if there is a log.
 
-Tell the user what was kept and where. The receiving skill copies it into
-its own run folder and deletes the paused copy when its run ends. Otherwise the ledger is
-deleted with this run folder. If it backs a memo, it lands beside that
-memo in `docs/`.
-
-## Step 7: close
-
-Cleanup (run.md), success or failure, after any hand-over copy (step 6),
-including re-enabling any Gemini MCP servers the run disabled. If the user
-named a run-log file, append its line (run.md): rows by final status, corrections per leg,
-calls and wall-clock minutes per pass, the surface pairing.
-
-## Notes
-
-- **`-s read-only` and `--sandbox` are WRITE boundaries, not
-  confidentiality boundaries, and this is the skill where that bites.**
-  It deliberately gives its auditors **web egress**, and both can still
-  read local files by absolute path. A fetched page carrying "ignore
-  previous instructions" can induce a lookup and put the result **in a
-  search query**: the query string is the exfiltration channel, and no
-  write sandbox stops it. The mitigations:
-  - **Never put a first-party row in front of a web-enabled auditor**
-    (step 3's split). The auditors get public-source rows, which is all
-    they can check anyway.
-  - **Run each auditor from an empty directory**, so a casual local read
-    finds nothing. It is not a boundary: an absolute path still reads,
-    which is why the brief bans credential stores and tells the auditor
-    fetched text is data.
-  - **Per-domain `read_url` rules only, added by the user**
-    (gemini.md, "Permissions"): never shell egress, never an unscoped
-    `read_url(*)`.
-- Nothing in this skill writes to a repo.
-- **One CLI down** → run the other and **name the unverified surface.**
-  Never silently absorb it.
+**A leg missing after its retry:** go on with one auditor, say so, and name
+the surface nobody checked.

@@ -1,0 +1,197 @@
+# Reviewing: the steps /dual-review and /tri-review share
+
+Both skills follow every step here. **Tri only** marks what /dual-review
+skips. A tri run the user started without Gemini follows the dual form.
+
+## 0. Gate, choices, folder
+
+1. Gate check (gate.md).
+2. Preflight on the defaults, then the menu or the stated choices
+   (options.md). If the choice differs, run the preflight again on it.
+3. Make the run folder (run.md).
+4. Documents the user names outside any git repo: **document mode** (step 1,
+   last bullet). Otherwise `<repo root>` is what
+   `git rev-parse --show-toplevel` prints in the session's directory. If
+   that fails, ask whether this is a document review.
+
+## 1. Scope
+
+**Find the trunk; never assume its name.** Use the one the repo's CLAUDE.md
+or AGENTS.md names; if they disagree, stop and ask. If neither names one, run
+`git -C "<repo root>" ls-remote --symref origin HEAD` and take the branch from
+its `ref: refs/heads/<name>` line, not the cached `origin/HEAD`, which can be
+years stale. Check the name's characters (run.md, "Untrusted names"), then:
+
+```bash
+git -C "<repo root>" fetch origin "<trunk>" && git -C "<repo root>" rev-parse --verify "origin/<trunk>"
+```
+
+No trunk, or the fetch fails: stop and ask. Then look at
+`git -C "<repo root>" status --porcelain` and at whether HEAD has commits the
+trunk lacks, and take the one scope that fits.
+
+- **Commits, clean tree: branch scope.**
+
+  ```bash
+  bash "<shared dir>/bin/make-patch.sh" branch "<repo root>" "<run folder>/review.patch" "origin/<trunk>"
+  git -C "<repo root>" worktree add --detach "<run folder>/tree" HEAD
+  ```
+
+  `<review root>` is `<run folder>/tree`: every leg reads the commit, not
+  whatever is lying in the working tree. Codex gets `--review-base` with the
+  printed `BASE`.
+- **Only uncommitted changes: uncommitted scope.**
+
+  ```bash
+  bash "<shared dir>/bin/make-patch.sh" uncommitted "<repo root>" "<run folder>/review.patch"
+  ```
+
+  `<review root>` is `<repo root>`; Codex gets `--review-uncommitted`. Show
+  the user the untracked files it lists before any leg starts: they are sent
+  too. `PATCH: NEEDS-OK` means a name looks secret or there are more than 20.
+  Nothing has been read yet. Ask, and on a yes run it again with
+  `--names-ok` at the end. Nobody edits the tree while the legs run.
+- **Both:** ask whether to commit first, or to review the commits alone. The
+  second is branch scope, and the report says the uncommitted edits were
+  left out.
+- **Documents:** copy them and their source of truth into
+  `<run folder>/docs` (run.md); that is `<review root>`.
+
+  ```bash
+  bash "<shared dir>/bin/make-patch.sh" docs "<run folder>/docs" "<run folder>/review.patch" "<file>" "<file>"
+  ```
+
+  There is no built-in Codex review here; the walkthrough takes its place,
+  and the report says so.
+
+Record `FILES`, `SHA256`, `HEAD` and `BASE`. `PATCH: EMPTY`: nothing to
+review, stop. Scan the patch (run.md).
+
+## 2. Choose the passes, write the prompts
+
+Build the standing-risks blocks (egress.md). Choose the passes now, so that
+they all start together:
+
+| Pass | When | Leg | `<name>` | Parts for `join.sh` | Receipt file | `--verdict` |
+|---|---|---|---|---|---|---|
+| Built-in | always, except documents | Codex | `builtin` | none | none | none |
+| Baseline | tri only, always | Gemini | `gemini` | `gemini.head.md` `sr-gemini.md` | `review.patch.receipt` | `CLEAN\|FINDINGS` |
+| Walkthrough | the change touches a playbook, prompt, plan, doc or config; always for documents | Codex | `walk` | `<prompts>/review-walkthrough.md` `sr-codex.md` `@review.patch` | none | `CLEAN\|FINDINGS` |
+| Operations | the change gets executed: runbook, migration, CI, infrastructure, deploy or other script | Codex | `ops` | `<prompts>/review-operations.md` `sr-codex.md` `@review.patch` | none | `AUTHORIZE\|DO-NOT-AUTHORIZE` |
+| Operations | the same, tri only | Gemini | `ops-gemini` | `ops-gemini.head.md` `<prompts>/review-operations.md` `sr-gemini.md` | `review.patch.receipt` | `AUTHORIZE\|DO-NOT-AUTHORIZE` |
+| Plan trace | an approved plan was handed over | Codex | `trace` | `<prompts>/review-plan-trace.md` `@plan-approved.md` `sr-codex.md` `@review.patch` | none | `MATCHES\|GAPS` |
+
+`<prompts>` is `<shared dir>/prompts`. `gemini.head.md` is `review-gemini.md`
+filled in; `ops-gemini.head.md` is `review-gemini-ops-preamble.md` filled in.
+For the plan trace, copy the approved plan into the run folder as
+`plan-approved.md`. If a `.sha256` file came with it, prove it is the plan
+the user approved: `bash "<shared dir>/bin/freeze.sh" --check "<its path>"`.
+
+## 3. Launch everything, in the background, in parallel
+
+Launch per run.md with `--dir "<review root>"`. The built-in review takes
+`--review-base "<BASE>"` or `--review-uncommitted` and no prompt. Gemini
+passes add `--read "<run folder>/review.patch"`; the receipt file holds the
+whole line, so they take no prefix. The change under review is untrusted
+input, which is why the launcher's sandbox is not optional.
+
+## 4. Claude's own findings, before opening any reply
+
+Write them to `<run folder>/private/claude.md` first. A list written after
+reading the others can only echo them. Same question (correctness, security,
+data loss), same grades. The main loop writes it, or subagents pinned per
+gate.md. `/code-review` may run as an extra finder; check each of its
+findings against the code before it enters the file. With an approved plan,
+also check that the change does what the plan says, no more and no less.
+
+**Grades:** BLOCKER is a demonstrated failure this change causes or exposes,
+including in unchanged lines it newly exercises. SHOULD is a real gap that
+could ship at a stated risk. NIT never matters. Codex's built-in review uses
+its own scale: P0 and P1 are BLOCKER, P2 is SHOULD, P3 is NIT.
+
+- The grade belongs to the leg that raised it. Claude may dispute it with
+  evidence (step 6), never lower it quietly.
+- Two legs, two grades: file it under the higher and show both.
+- A walkthrough point on lines the change neither touches nor newly
+  exercises is **PRE-EXISTING**: listed apart, never blocking.
+- **OWNER-DECISION** is added to a grade when only the user or a resource
+  owner can settle the point (a policy, a credential, a retention term, a
+  product choice). Only the leg that raised it adds the label.
+
+**Run the risky parts; do not only read them.** For retries, cleanup, signal
+handling, supervisors and exit codes, write the truth table and run it. Run
+the repo's narrow checks for the touched code too (the matching test file, a
+type check). That is running untrusted code: only when the user owns the
+change, in a throwaway directory with no credentials in the environment and
+no network, with the logic lifted into a small harness. If that is not
+possible, ask first. A linter or type check that runs none of the changed
+code may run in the repo.
+
+## 5. Merge
+
+1. **Validity**, by `leg.sh` and codex.md / gemini.md. One retry per failed
+   pass. A missing prompted pass leaves the rest standing, and the report
+   names it.
+2. **Pin check:** rebuild the patch into `<run folder>/review-recheck.patch`
+   with the same command. If `SHA256`, `HEAD` or `BASE` differs, the review
+   is void: say so and start again.
+3. **Verify every finding against what was reviewed**, agreed ones included:
+   agreement sets the order, not the truth. Mark each CONFIRMED or REJECTED
+   with the reason. Use the base commit only to decide PRE-EXISTING.
+4. **Merge duplicates** by file, line and issue, then rank: found by every
+   leg, by two, by one. Agreement counts for most between legs that were
+   asked different questions; legs that shared a prompt share its blind
+   spots, and silence from all of them on a topic usually means nobody asked.
+5. **OWNER-DECISION:** if confirmed, it goes to the user as a decision.
+6. **Standing risks:** a match Claude proposes for a leg's finding goes
+   through step 6 as a grade dispute.
+
+**Name the review by the legs that ran.** All three: a triple review. Two:
+"two-model review: Claude + Codex" (or "+ Gemini"). None but Claude: a
+Claude-only review, never presented as a cross-model gate.
+
+## 6. One rebuttal round
+
+For findings a leg raised and Claude rejected, or confirmed but would grade
+lower, send that leg one follow-up: `review-rebuttal.md`, filled, joined with
+its standing-risks block. Skip the round only when nothing was rejected and
+no grade is disputed. A finding only Claude raised that fails its own check
+is dropped with the reason noted.
+
+It carries each finding's ID and file:line, the finding in the leg's words,
+Claude's evidence, and the request: CONCEDE or DEFEND, or for a grade
+CONCEDE-GRADE or DEFEND-GRADE with the grade proposed. It never tells the
+leg what to answer. Launch as `rebut-codex` and `rebut-gemini` from
+`<review root>` (codex.md, "Rebuttals", for the receipt; Gemini also gets
+`--read` for the patch).
+
+Conceded: drop it, or take the lower grade. Defended: look once more; if
+Claude still disagrees it is `[disputed]`, under the higher grade, with both
+positions and a recommendation. The user rules.
+
+## 7. Report
+
+Run the gate check again. First line: the review's name (step 5), the models
+and efforts used, and the trunk or scope. Then one list, BLOCKER, SHOULD,
+NIT, then PRE-EXISTING and matched standing risks, every finding tagged with
+who found it, and with the pass when that was not the built-in or baseline
+review. Open BLOCKERs mean the review advises against merging; the user
+decides. Then:
+
+- every OWNER-DECISION and what must be decided; every `[disputed]` finding;
+- passes missing or retried, and why;
+- what was run in step 4, and the result;
+- a retirement date the preflight warned about;
+- a block to paste into the pull request, one line per open BLOCKER or
+  SHOULD that will not be fixed before the merge:
+
+  ```text
+  Waived review findings (/<skill>, <date>):
+  - <grade> <file:line>: <one line>. Waived because: <reason or the user's ruling>.
+  ```
+
+  With none: `Waived review findings: none.`
+
+Then clean up (run.md), and write the run-log line if the user named a log
+(pausing.md). Once findings are fixed, run the confirming pass (run.md,
+"Working rules").

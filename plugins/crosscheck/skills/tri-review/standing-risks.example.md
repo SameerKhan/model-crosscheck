@@ -20,14 +20,14 @@ add your own the same way.
 
 ## SR-1: The sandboxes block writes, not reads
 
-**Accepted:** `codex exec -s read-only` and `agy --sandbox` stop the external
-legs changing anything, but each can read any file your user account can,
-including credential stores. The prompts' bans on `~/.claude.json`,
-`~/.codex/`, `~/.gemini/`, `~/.aws/`, `~/.ssh/` and `.env*` are text only.
+**Accepted:** `leg.sh` runs both external legs so that they cannot change
+anything. Codex can still read any file your user account can, credential
+stores included: its ban on them is text only. Gemini is blocked from the
+listed stores and `.env*` files by session rules, and can read whatever else
+your own settings allow.
 **Made worse if the change:** widens what a leg is told it may read; removes
-or weakens a credential-store ban; drops `-s read-only`, `--sandbox`,
-`--ephemeral` or `--ignore-user-config` from any command, or adds a new
-`codex` or `agy` invocation without them; gives an external
+or weakens a credential-store ban; drops a safety flag or a deny rule from `leg.sh`,
+or launches `codex` or `agy` any other way; gives an external
 leg MCP servers or new tools.
 
 ## SR-2: Safety rules are prompt-only
@@ -69,13 +69,12 @@ background processes with no cleanup for them.
 
 ## SR-6: Headless Gemini auto-approves its global allowlist
 
-**Accepted:** `agy -p` auto-approves whatever is in `permissions.allow` of
-`~/.gemini/antigravity-cli/settings.json`, for every headless run. Keep it
-to read-only commands and per-domain `read_url(...)` rules.
-**Made worse if the change:** adds a `command(...)` rule that can write,
-execute or reach the network (`bash`, `sh`, `node`, `curl`, `git`, `sed`,
-`find`, ...); adds a write tool or an unscoped `read_url(*)`; or tells an
-agent to use `--dangerously-skip-permissions`.
+**Accepted:** headless `agy` auto-approves whatever is in
+`permissions.allow` of `~/.gemini/antigravity-cli/settings.json`. The
+session rules `leg.sh` adds deny commands, writes and MCP tools over it;
+other allowed reads stay allowed. Keep that list short.
+**Made worse if the change:** weakens the session deny rules, asks the user to add
+an allow rule, or tells an agent to use `--dangerously-skip-permissions`.
 
 ## SR-7: The optional run log is lightly specified
 

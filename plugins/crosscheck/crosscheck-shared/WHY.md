@@ -39,7 +39,7 @@ at the repository root has the release-by-release history.
   the git diff now. CLEAN", an inspection that never happened. Hence the
   required receipts.
 - **Codex stdin hang.** A background review leg sat six hours blocked on
-  stdin. Measured on codex-cli 0.146: 51 s with a pipe held open for 45 s,
+  stdin; `leg.sh` now closes or feeds it. Measured on codex-cli 0.146: 51 s with a pipe held open for 45 s,
   5 s with `< /dev/null`.
 - **15 minutes before calling Codex hung.** A healthy run was once killed
   at 8 minutes by mistake.
@@ -62,6 +62,31 @@ at the repository root has the release-by-release history.
   page; two produced the same number from different billing terms.
   Counting agreement would have merged two different claims into one
   confident, wrong monthly price (details in /tri-research).
-- **Config isolation for every Codex leg.** A Codex leg that loads the
-  user's MCP servers next to fetched pages and customer quotes is an
-  exfiltration path; `--ignore-user-config` closes it on the Codex side.
+- **Isolation takes more than `--ignore-user-config`.** That flag skips the
+  user's MCP servers but, on codex-cli 0.179, leaves connected apps, plugins,
+  hooks, subagents and web search on. A leg with those next to fetched pages
+  and customer quotes is an exfiltration path, so `leg.sh` turns each off.
+- **The web auditor has no shell.** Web access plus a shell lets a hostile
+  page ask for a local file and carry it out in a search. In a live test
+  without the shell it could still open pages and could not read a text file.
+- **Gemini reads saved pages.** It has search but no page fetch.
+
+## Scripts and choices
+
+- **Scripts, not snippets.** The rules used to be command lines to copy. A
+  whole-repo review found the copies wrong in ways text cannot catch: a
+  secret scan that said CLEAN when its pattern file was missing, a stop check
+  that missed Gemini and could kill a healthy pass, a hand-over patch that
+  left out new files. Each is now one script with tests
+  (`scripts/test-tools.sh`).
+- **No Gemini fallback model.** All its models share one limit, so the old
+  fallback could not work when the quota ran out.
+- **Commits are reviewed in a clean checkout.** From the live tree the
+  built-in review also read uncommitted edits.
+- **One shared procedure per pair.** /dual-review and /tri-review, and the two
+  plan skills, were near copies that drifted. Each pair now has one file.
+- **The menu asks about models, never about safety.** Depth and cost are the
+  user's to choose; blindness, pinning and the scan are what make the result
+  mean anything.
+- **No PowerShell table.** It was never tested, and a second copy of each
+  command is a second thing to drift.
