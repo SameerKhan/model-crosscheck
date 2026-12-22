@@ -61,10 +61,15 @@ was Claude's own. You make the decision.
 ## Business choices: `/tri-strategy`
 
 Use it for pricing, packaging, or which market to go after. The other models
-can't see your business, so two things change:
+can't see your business, so three things change:
 
-- **Claude collects the evidence first:** real numbers, each with a date and a
-  source. You see the figures and quotes and say yes before they are sent.
+- **All three choose the evidence.** Codex and Gemini first see the decision and
+  a list of what data you have, without any values, and say what they need. You
+  see that list and say yes before it is sent. Otherwise Claude
+  would be picking the numbers, and so the answer.
+- **All three get the same facts:** real numbers, each with a date and a source.
+  You see the figures and quotes and say yes before they are sent. Anything you
+  hold back is held back from Claude's case too.
 - **Each model argues from one angle:** money, competition, or what your team
   can really deliver.
 

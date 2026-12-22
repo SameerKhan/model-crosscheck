@@ -1,0 +1,5 @@
+The attached file describes a business decision and lists the data this business holds, without any values. Nobody has argued a case yet. Say what you need to see before you would trust anyone's answer, including your own.
+
+List at most ten requests, most important first, one per line: R1 | the exact figure or quotes you want, with the split and the period | which option it would support if it is high, and which if it is low (for quotes: which option each likely answer would support). Ask for what could prove each option wrong, not only for what would support one. Then, under the heading `Not on the list`, name up to five kinds of data you would expect to matter that the list does not mention, as N1, N2 and so on. Ask for totals, rates and quotes with names removed, never for names, emails or single customers. Do not recommend anything yet.
+
+Read nothing but the attached file; never open credential stores (`~/.claude.json`, `~/.codex/`, `~/.gemini/`, `~/.aws/`, `~/.ssh/`, `.env*`, keychains). Do NOT edit files. End with the line `Verdict: REQUESTED`.

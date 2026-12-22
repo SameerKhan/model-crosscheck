@@ -69,6 +69,10 @@ at the repository root has the release-by-release history.
 - **At most eight findings in full.** The first version of that prompt wrote
   about 1,700 words a change. With the limit it wrote about 460 and still
   found all 14.
+- **Everyone chooses the evidence (3.2.0).** All three models already argued from
+  one pack, but Claude alone decided what went in it. The others now say what
+  they need before the evidence is pulled, and Claude may not use a fact it did
+  not share.
 - **Doubt is labelled, not hidden.** A prompt that says to drop uncertain
   findings loses real ones. ASSUMED names what to look up instead.
 - **Different models beat the same model twice.** In that benchmark's

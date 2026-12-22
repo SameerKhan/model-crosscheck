@@ -32,6 +32,29 @@ Never tell a leg it may read "any file". Claude keeps the same ban: name a crede
 config facts a pass needs into its prompt yourself, with secret values
 removed.
 
+## Equal evidence: every model gets the same facts
+
+A comparison is only fair when no model knows more than another. This covers
+the evidence for a plan, a decision, a strategy or a review. Two things stay as
+their own files say: `/tri-research` auditors get public claims only, and a
+standing-risks entry about one vendor goes to that vendor alone.
+
+- What one model gets, all get, word for word: Claude's own blind pass works
+  from the same frozen file (and the same repository, where there is one).
+- Something only Claude has seen, in a business system, a memory note or
+  earlier in the session, is added for everyone before the file is frozen, or
+  Claude leaves it out of its case. It is never used and kept quiet.
+- What the user refuses to share is out for all three, Claude included. The file
+  says that something was held back, what kind of thing, and why, without the
+  value. It is not pulled or asked for again later in the run.
+- A fact found later goes to everyone in the next round, marked as new. With no
+  round left, the report marks it "seen by Claude only", and the
+  recommendation may not rest on it alone.
+
+Equal facts does not mean equal access. The outside models never get a login
+or a live tool: text inside a customer message or a web page could tell them
+to send data out. Claude fetches; they say what to fetch.
+
 ## Minimize before anything leaves
 
 - Aggregates, not customer-level rows. Strip names, emails, company names

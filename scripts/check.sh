@@ -102,7 +102,7 @@ done
 for name in $(grep -ohE '[A-Za-z0-9_.<>-]+\.md' $INSTR | sort -u); do
   case "$name" in
     *"<"*|*">"*|[A-Z]*|SKILL.md|README.md) continue ;;
-    plan.md|plan-approved.md|ledger.md|state.md|brief.md|brief.src.md|pack.md|pack.src.md|public.md|public.src.md|public-[0-9].md|public-[0-9].src.md|findings.md|*.disputes.md) continue ;; # run-folder files
+    plan.md|plan-approved.md|ask.md|ask.src.md|ask-claude.md|ledger.md|state.md|brief.md|brief.src.md|pack.md|pack.src.md|public.md|public.src.md|public-[0-9].md|public-[0-9].src.md|findings.md|*.disputes.md) continue ;; # run-folder files
     claude.md|x-claude.md|x-codex*.md|x-gemini*.md|codex.*.md|gemini.*.md|sr-codex.md|sr-gemini.md|*.head.md|*.brief.md|*.lens.md|*.prompt.md) continue ;;
     .head.md|.close.md|frozen.md|source.md|standing-risks.example.md|head.md|close.md|prompt.md|src.md|lens.md|YYYY-MM-DD-*) continue ;;
   esac

@@ -2,7 +2,7 @@
   "name": "crosscheck",
   "displayName": "Model Crosscheck",
   "description": "LLM council for Claude Code. Multi-model AI code review: Claude and OpenAI Codex (plus Google Gemini if you want it) check your code, plans and decisions separately, then you get one checked report. Commands: /dual-review, /tri-review, /dual-plan, /tri-plan, /tri-decide, /tri-strategy, /tri-research.",
-  "version": "3.1.0",
+  "version": "3.2.0",
   "author": {
     "name": "Sameer Ahmed Khan"
   },

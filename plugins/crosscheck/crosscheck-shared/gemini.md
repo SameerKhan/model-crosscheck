@@ -28,8 +28,9 @@ terminal. Launch it only through `leg.sh` (run.md).
 
 - Name every file it must read by absolute path, and pass each one outside
   `--dir` with `--read`.
-- Hold it to those files ("do not search beyond"): without that it wanders
-  until its time runs out.
+- Hold it to those files ("do not search beyond"), as the review prompt does:
+  without a limit it wanders until its time runs out. It has no search tool (checked on 1.6.2), so hand it the
+  paths it would have searched for.
 - Give it the same material as the other legs, never a cut-down version.
 
 ## Receipts

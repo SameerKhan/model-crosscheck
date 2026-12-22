@@ -1,9 +1,22 @@
 # Changelog
 
 Plugin versions live in `plugins/crosscheck/.claude-plugin/plugin.json`.
-Dates are commit dates. Every entry since 1.2.1 was itself reviewed with
-`/tri-review` before it shipped; the findings that changed the release are
+Dates are commit dates. Every entry since 1.2.1 was itself reviewed by
+at least one outside model before it shipped; the findings that changed the release are
 noted where they mattered.
+
+## 3.2.0 (2026-12-23)
+
+Every model judges from the same facts.
+
+- **`/tri-strategy`:** Codex and Gemini see a list of the data you have, without
+  values, and ask for what they need before Claude pulls the evidence. You say yes before
+  that list leaves. Requests that could not be met are named in the memo.
+- **All commands:** Claude may not use a fact it did not share with the others.
+  What you hold back is held back from all of them, and the report says so.
+- **`/tri-review`:** Gemini has no search tool, so it only ever saw the changed
+  files. It is now handed the files that use what changed, each one scanned for
+  keys and passwords first.
 
 ## 3.1.0 (2026-12-22)
 

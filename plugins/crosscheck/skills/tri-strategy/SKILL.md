@@ -59,11 +59,38 @@ choices (options.md).
 ## 1. The evidence pack
 
 Make the run folder (run.md) and two empty directories in it, `codex-cwd` and
-`gemini-cwd`. Pull real data first. Use **read-only access and read-only
+`gemini-cwd`. The evidence is real data, not recall. Use **read-only access and read-only
 queries**, ask for aggregates rather than rows, and never change anything in
 a business system. Sources: billing (revenue, churn and retention by segment,
-plan mix), the product database (real usage), analytics and search, support
-and sales conversations, existing reports, competitors' pages fetched live.
+plan mix), the product database (signups, trials, real usage), analytics and
+search, support chats, direct messages and sales conversations, existing
+reports, competitors' pages fetched live.
+
+**Let the others choose evidence too.** If Claude alone picks the numbers, it
+picks the answer. Before pulling anything beyond what step 0 had to check, write
+`<run folder>/ask.src.md`:
+first line `# <title>, what do you need to see?`, then the decision and its
+horizon, the options on the table, the limits in words, and every source you may
+use for this with what it can answer and since when (private messages and
+recorded calls only if the user names them). **No values.** The decision itself
+may be a secret, so show the user this file, name the companies that will get
+it, and wait for a yes. No, or nobody to ask: skip both passes, and say in the
+memo that Claude alone chose the evidence. If the decision itself may not leave,
+stop here: the pack would carry it too. Then freeze it to `ask.md`, scan it,
+and launch a leg for each seat that is on, in parallel (run.md):
+
+| `<name>` | `--dir` | Parts for `join.sh` | Receipt | `--verdict` |
+|---|---|---|---|---|
+| `ask-codex` | `<run folder>/codex-cwd` | `<prompts>/strategy-requests.md` `@ask.md` | none | `REQUESTED` |
+| `ask-gemini` | `<run folder>/gemini-cwd` | `ask-gemini.head.md` `<prompts>/strategy-requests.md` | `ask.md`, prefix `READ: ` | `REQUESTED` |
+
+`<prompts>` is `<shared dir>/prompts`; `ask-gemini.head.md` is
+`gemini-read-preamble.md` with the path of `ask.md`, and Gemini gets
+`--read "<run folder>/ask.md"`. Write Claude's own list to
+`<run folder>/private/ask-claude.md` before opening theirs. Then pull what any
+of the three asked for. A request you cannot or may not meet goes in the pack
+as `NOT PROVIDED`, with the reason. A leg off, or missing after its retry: go
+on, and say in the memo who chose the evidence.
 
 Write `<run folder>/pack.src.md`. First line `# <title>`. Then:
 
@@ -75,11 +102,15 @@ Write `<run folder>/pack.src.md`. First line `# <title>`. Then:
 - hard constraints: cash, who is free, what the user refuses to do, what was
   tried and failed;
 - what "worked" looks like, as a number at a date;
-- one line saying Claude chose this evidence and holds the live tools.
+- who asked for each number (Claude, Codex, Gemini), the requests that could
+  not be met (`NOT PROVIDED`, and why), what step 0 checked, and one line saying
+  Claude holds the live tools.
 
 **One yes before anything leaves.** Show the user the list of figures and
 quotes in the pack, name the companies that will receive them in this run,
-add that Gemini has web search that cannot be turned off, and wait. Remove what they refuse. Nobody to ask: leave out every first-party figure
+add that Gemini has web search that cannot be turned off, and wait. What they
+refuse comes out for all three, Claude included, and is listed as held back
+(egress.md, "Equal evidence"). Nobody to ask: leave out every first-party figure
 and quote, ratios and ranges too, and say so in the memo. If too little is
 left to argue from, stop.
 
@@ -115,7 +146,7 @@ Fill `strategy-lens.md` for each outside leg (`codex.lens.md`,
 
 Launch both (run.md); Gemini also gets `--read "<run folder>/pack.md"`. Then
 write Claude's case to `<run folder>/private/claude.md` before opening
-theirs. Afterwards run `freeze.sh --check "<run folder>/pack.md"`, and check
+theirs, from the pack alone: a fact that is not in it may not be used. Afterwards run `freeze.sh --check "<run folder>/pack.md"`, and check
 that every figure in every case has an F-number that says what the case claims.
 Strike any that does not and name it in the memo.
 
@@ -124,7 +155,8 @@ Strike any that does not and name it in the memo.
 Collect every MISSING FACT and the factual question behind each real
 disagreement. Answer the cheap ones with the live tools, read-only. Most
 strategy arguments are factual disagreements in costume. What stays unknown
-goes forward by name, with what would settle it. New figures get new
+goes forward by name, with what would settle it, and what the user held back
+stays held back. New figures get new
 F-numbers. Before step 4 show the user each new first-party value and wait for
 a yes, or leave it out.
 
@@ -166,7 +198,8 @@ Run the gate check again. Write the memo in the run folder:
 8. The first step: the smallest thing to do now that would show the bet is
    wrong, before the expensive part starts.
 9. A revisit trigger: a metric, a threshold, and who would notice.
-10. The models and efforts, the lens assignment, any leg missing.
+10. The models and efforts, the lens assignment, any leg missing, who asked
+    for which evidence, and what was held back from all three.
 
 Say what is out of scope: the user's conviction, morale, investors, appetite
 for risk. The models cannot see these, and they often decide the matter.

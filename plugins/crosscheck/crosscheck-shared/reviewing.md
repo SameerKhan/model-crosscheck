@@ -91,10 +91,28 @@ they all start together:
 | Plan trace | an approved plan was handed over | Codex | `trace` | `<prompts>/review-plan-trace.md` `@plan-approved.md` `sr-codex.md` `@review.patch` | none | `MATCHES\|GAPS` |
 
 `<prompts>` is `<shared dir>/prompts`. `gemini.head.md` is `review-gemini.md`
-filled in; `ops-gemini.head.md` is `review-gemini-ops-preamble.md` filled in.
+filled in, with the file list described below; `ops-gemini.head.md` is `review-gemini-ops-preamble.md` filled in.
 For the plan trace, copy the approved plan into the run folder as
 `plan-approved.md`, with its `.sha256` file, and prove it is the plan the user
 approved (no `.sha256`: say so in the report): `bash "<shared dir>/bin/freeze.sh" --check "<its path>"`.
+
+**Gemini's file list.** Claude and Codex can search; Gemini cannot, so hand it
+what a search would have found (egress.md, "Equal evidence"):
+
+- up to twenty changed source files, the most changed first, and AGENTS.md or
+  CLAUDE.md;
+- up to ten files that use what the change adds, alters or removes (functions,
+  fields, routes, settings). Write those names, one per line and no blank
+  lines, to `<run folder>/names.txt` with the Write tool, never into a command:
+  they come from the code under review. Then
+  `git -C "<review root>" grep -lF -f "<run folder>/names.txt"`. Exit 1 means no
+  match, higher is an error to fix; no names, no search. Keep files that call
+  or write a name over ones that only mention it, and code over tests.
+
+Skip deleted files, empty files and links. Scan the rest (`scan.sh`). A hit
+here does not stop the run, because the file is not part of the change: leave
+it out. Name in the report what was left out, and why. A document review outside a
+repository: write `none`, the patch holds everything.
 
 ## 3. Launch everything, in the background, in parallel
 
@@ -160,8 +178,8 @@ code may run in the repo.
    leg, by two, by one. Agreement counts for most between legs that were
    asked different questions; legs that shared a prompt share its blind
    spots, and silence from all of them on a topic usually means nobody asked.
-   Gemini reads only the files in the diff, so its silence says nothing about
-   the rest of the repository.
+   Gemini cannot search: it sees the diff and the files it was handed, so its
+   silence says nothing about the rest of the repository.
 5. **OWNER-DECISION:** if confirmed, it goes to the user as a decision.
 6. **Standing risks:** a match Claude proposes for a leg's finding goes
    through step 6 as a grade dispute.

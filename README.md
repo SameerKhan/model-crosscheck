@@ -121,17 +121,19 @@ AI fix more of the bugs, so these commands check most fixes once and stop. Only
 risky fixes, such as login or payments, and ones that grew past the finding get
 another full review.
 
-## What's new in 3.1
+## What's new in 3.2
 
-- **Code reviews ask a second question.** Besides "is this code wrong?", Codex
-  now asks who else uses it, who loses something that worked, and what happens
-  when something fails.
-- **Plans stop going in circles.** If the same points keep coming back, you are
-  asked early, and offered a smaller version of the plan.
-- **Decisions end with a first step,** and each model is asked what every option
-  leaves out.
-- **Research checks its quotes** against the saved page before the other models
-  audit them.
+- **Every model judges from the same facts.** Claude can no longer use a fact it
+  did not share with the others. What you hold back is held back from all of
+  them, and the report says so.
+- **Codex and Gemini can ask for evidence.** In `/tri-strategy` they see a list
+  of the data you have, without the numbers, and say what they need. You approve
+  that list before it is sent.
+- **Gemini sees more in a code review.** It cannot search your project, so it is
+  now handed the files that use what changed.
+
+New in 3.1: code reviews also ask who else uses the changed code, plans stop
+going in circles, and research checks its quotes against the saved page.
 
 [Full changelog](CHANGELOG.md)
 

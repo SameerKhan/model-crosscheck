@@ -83,9 +83,11 @@ brief's path as `gemini.head.md`.
 | `codex` | `<prompts>/decide-propose.md` `@brief.md` | none | `PROPOSED` |
 | `gemini` | `gemini.head.md` `<prompts>/decide-propose.md` | `brief.md`, prefix `READ: ` | `PROPOSED` |
 
-Launch both from `<repo root>` (run.md); Gemini also gets
+Launch both from `<repo root>` (run.md; with no repository, from two empty
+directories in the run folder); Gemini also gets
 `--read "<run folder>/brief.md"`. Then write Claude's own proposal, answering
-the same prompt, to `<run folder>/private/claude.md` before opening theirs.
+the same prompt, to `<run folder>/private/claude.md` before opening theirs, from
+the brief and the repository alone (egress.md, "Equal evidence").
 Afterwards run
 `freeze.sh --check "<run folder>/brief.md" "<repo root>" "<base>"`.
 
