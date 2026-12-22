@@ -18,7 +18,7 @@ while IFS= read -r pat || [ -n "$pat" ]; do
   case "$pat" in *[![:space:]]*) ;; *) continue ;; esac
   loaded=$((loaded + 1))
   for f in "$@"; do
-    lines=$(LC_ALL=C grep -n -a -E -i -e "$pat" -- "$f" | cut -d: -f1; exit "${PIPESTATUS[0]}"); rc=$?
+    lines=$(LC_ALL=C grep -n -a -E -i -e "$pat" -- "$f" | LC_ALL=C cut -d: -f1; exit "${PIPESTATUS[0]}"); rc=$?
     if [ "$rc" -eq 0 ]; then
       hit=1
       printf '%s\n' "$lines" | while IFS= read -r ln; do echo "$f:$ln:pattern-$n"; done

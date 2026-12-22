@@ -159,7 +159,8 @@ voids the round: say so and start again on the new state.
    drops them.
    Then `git -C "<repo root>" worktree list` must not show the run folder.
    If it does (a co-coder can break its own `.git` file), `rm -rf` that one
-   directory, run `git -C "<repo root>" worktree prune`, and look again. Still
+   directory, run `git -C "<repo root>" worktree prune -n -v`, and if it names
+   nothing but this run's folders, the same without `-n`. Look again. Still
    listed: say so and stop here.
 3. `rm -rf "<run folder>" && test ! -e "<run folder>" && echo GONE`. No
    `GONE`: report it.

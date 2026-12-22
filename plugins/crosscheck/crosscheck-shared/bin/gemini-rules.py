@@ -18,7 +18,7 @@ import sys
 STORES = (".claude.json .claude/.credentials.json .claude/projects .pgpass .my.cnf .vault-token .azure .codex .gemini .aws .ssh .gnupg .netrc .npmrc "
           ".pypirc .git-credentials .docker .kube .config/gh .config/gcloud Library/Keychains").split()
 SECRET = re.compile(r"^(\.env.*|\.netrc|\.npmrc|\.pypirc|\.git-credentials|\.pgpass|credentials(\.json)?|secrets?\.(json|ya?ml|toml|env)|id_(rsa|dsa|ecdsa|ed25519).*"
-                    r"|.*\.(pem|key|p12|pfx|jks|keystore|kdbx))$", re.I)
+                    r"|.*\.(pem|key|p12|pfx|jks|keystore|kdbx))$", re.I | re.S)
 LIMIT = 5000
 
 
@@ -38,7 +38,8 @@ def main():
     roots = [os.path.realpath(r) for r in roots]
     deny = [os.path.join(run, "out"), os.path.join(run, "private")]
     for home in {os.path.expanduser("~"), os.path.realpath(os.path.expanduser("~"))}:
-        deny += [os.path.join(home, s) for s in STORES]
+        # Dotfile managers link these elsewhere, and agy checks the real target.
+        deny += [p for s in STORES for p in (os.path.join(home, s), os.path.realpath(os.path.join(home, s)))]
 
     for root in roots:
         for d in deny:
@@ -58,17 +59,18 @@ def main():
                 dirs.remove(".git")
             for name in files + dirs:
                 path = os.path.join(here, name)
-                if SECRET.match(name):
+                if SECRET.fullmatch(name):
                     deny.append(path)
                 if os.path.islink(path):
                     real = os.path.realpath(path)
-                    if SECRET.match(os.path.basename(real)) or not any(
+                    if SECRET.fullmatch(os.path.basename(real)) or not any(
                             real == r or real.startswith(r + os.sep) for r in roots):
                         links += [path, real]
             if len(deny) + len(links) > LIMIT:
                 stop("more than %d files to block under %s; point --dir at a smaller folder or a clean checkout" % (LIMIT, root))
-    # A link to a parent of a readable folder must not block the folder itself.
-    links = [d for d in links if not any(r == d or r.startswith(d.rstrip(os.sep) + os.sep) for r in roots)]
+    for d in links:
+        if any(r == d or r.startswith(d.rstrip(os.sep) + os.sep) for r in roots):
+            stop("a link leads to a folder above the readable ones: %s" % d)
     deny = list(dict.fromkeys(deny + links))
     rules = {"permissions": {
         "allow": [rule(r) for r in roots],

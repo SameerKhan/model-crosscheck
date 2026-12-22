@@ -17,14 +17,14 @@ skips. A tri run the user started without Gemini follows the dual form.
 
 ## 1. Scope
 
-**Find the trunk; never assume its name.** Use the one the repo's CLAUDE.md
-or AGENTS.md names; if they disagree, stop and ask. If neither names one, run
-`git -C "<repo root>" ls-remote --symref origin HEAD` and take the branch from
-its `ref: refs/heads/<name>` line, not the cached `origin/HEAD`, which can be
-years stale. Check the name's characters (run.md, "Untrusted names") and
-refuse one that starts with `-`. A branch could name itself as the
-trunk, so if the named one is not the server's default branch, read the line in
-the server's default branch: only what it says there counts. Then:
+**Find the trunk; never assume its name.** Ask the server first:
+`git -C "<repo root>" ls-remote --symref origin HEAD` names its default branch
+in the `ref: refs/heads/<name>` line (not the cached `origin/HEAD`, which can
+be years stale). Then see whether the repo's CLAUDE.md or AGENTS.md names
+another. A branch could name itself, so fetch the default branch and read that
+line there: only what it says there counts. If the two files disagree, stop and
+ask. Check the name's characters (run.md, "Untrusted names") and refuse one
+that starts with `-`. Then:
 
 ```bash
 git check-ref-format --branch "<trunk>" && git -C "<repo root>" fetch origin "+refs/heads/<trunk>:refs/remotes/origin/<trunk>" && git -C "<repo root>" rev-parse --verify "origin/<trunk>"
@@ -142,7 +142,7 @@ code may run in the repo.
    names it.
 2. **Pin check:** rebuild the patch into `<run folder>/review-recheck.patch`
    with the same command, and again after a rebuttal round. If any line
-   recorded in step 1 differs, the review
+   recorded in step 1 (but `STAGED-FILE`) differs, the review
    is void: say so and start again.
 3. **Verify every finding against what was reviewed**, agreed ones included:
    agreement sets the order, not the truth. Mark each CONFIRMED or REJECTED

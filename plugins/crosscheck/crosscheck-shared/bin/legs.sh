@@ -12,7 +12,7 @@ wrappers=" "; groups=" "
 for f in "$1/out/"*.pids; do
   [ -e "$f" ] || continue
   if [ -n "${2:-}" ] && [ "$(basename "$f" .pids)" != "$2" ]; then continue; fi
-  read -r w g started < "$f" || fail "cannot read $f"
+  if ! read -r w g started 2>/dev/null < "$f"; then [ ! -e "$f" ] && continue; fail "cannot read $f"; fi  # gone: that pass just ended
   case "$w$g" in ""|*[!0-9]*) fail "bad record $f" ;; esac
   # The number may belong to someone else by now: then the start time differs.
   now=""; [ -z "$g" ] || now=$(LC_ALL=C ps -o lstart= -p "$g" | tr -s ' ' | sed 's/ $//')

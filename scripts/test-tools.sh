@@ -18,6 +18,7 @@ fake="AKIA""ABCDEFGHIJKLMNOP"; printf 'one\nkey %s\n' "$fake" > "$T/hit.txt"
 o=$(bash "$BIN/scan.sh" "$T/clean.txt"); is "scan clean exit" 0 $?; has "scan clean" "SCAN: CLEAN" "$o"
 o=$(bash "$BIN/scan.sh" "$T/clean.txt" "$T/hit.txt"); is "scan hit exit" 1 $?; has "scan hit line" "hit.txt:2:pattern-" "$o"; has "scan hit" "SCAN: HIT" "$o"; hasnt "scan never prints the value" "$fake" "$o"
 printf 'x\0y %s\n' "$fake" > "$T/bin.dat"; o=$(bash "$BIN/scan.sh" "$T/bin.dat"); is "scan binary input" 1 $?
+printf '\377\376 %s\n' "$fake" > "$T/latin.dat"; o=$(bash "$BIN/scan.sh" "$T/latin.dat"); has "a hit in odd bytes keeps its line" "latin.dat:1:pattern-" "$o"
 o=$(CROSSCHECK_PATTERNS="$T/none" bash "$BIN/scan.sh" "$T/clean.txt"); is "scan missing patterns" 2 $?; hasnt "missing patterns not clean" "CLEAN" "$o"
 : > "$T/empty"; o=$(CROSSCHECK_PATTERNS="$T/empty" bash "$BIN/scan.sh" "$T/clean.txt"); is "scan empty patterns" 2 $?
 printf '\n\n' > "$T/blank"; o=$(CROSSCHECK_PATTERNS="$T/blank" bash "$BIN/scan.sh" "$T/clean.txt"); is "scan blank patterns" 2 $?
@@ -67,10 +68,11 @@ printf 'edit\n' >> "$T/r/a.txt"; o=$(bash "$BIN/make-patch.sh" branch "$T/r" "$T
 o=$(bash "$BIN/make-patch.sh" branch "$T/r" "$T/out/b" '$(touch pwned)'); is "hostile ref refused" 2 $?; is "hostile ref not run" "no" "$([ -e "$T/r/pwned" ] && echo yes || echo no)"
 printf 'A=1\n' > "$T/r/.env"; g add -f .env; g commit -qm env; o=$(bash "$BIN/make-patch.sh" branch "$T/r" "$T/out/b" "$first"); has "committed secret names are shown" "SECRET-LIKE NAMES" "$o"; g reset -q --soft HEAD~1; g reset -q -- .env; rm "$T/r/.env"
 # A co-coder that rewrites the worktree's .git file must not steer git.
+g config filter.up.clean "tr a-z A-Z"; g config filter.up.smudge "tr A-Z a-z"; echo '*.up filter=up' > "$T/r/.gitattributes"; echo keep > "$T/r/k.up"; g add .gitattributes k.up; g commit -qm filter
 g worktree add -q --detach "$T/wt" HEAD; gd=$(git -C "$T/wt" rev-parse --absolute-git-dir); wb=$(g rev-parse HEAD); objs=$(find "$T/r/.git/objects" -type f | wc -l)
 printf 'made\n' > "$T/wt/made.txt"; g config filter.x.clean "touch $T/pwned; cat"; g config filter.x.required true; echo '* filter=x' > "$T/wt/.gitattributes"; git init -q "$T/evil"; git -C "$T/evil" config core.fsmonitor "touch $T/pwned; false"; printf 'gitdir: %s\n' "$T/evil/.git" > "$T/wt/.git"
 o=$(bash "$BIN/make-patch.sh" cocoder "$T/wt" "$T/out/co" "$wb" "$gd"); is "cocoder patch" 0 $?; has "cocoder patch has the new file" "made.txt" "$(cat "$T/out/co")"
-is "cocoder cannot run a command" "no" "$([ -e "$T/pwned" ] && echo yes || echo no)"; is "cocoder objects stay out of the repo" "$objs" "$(find "$T/r/.git/objects" -type f | wc -l)"
+hasnt "a filtered file nobody touched stays out" "k.up" "$(cat "$T/out/co")"; is "cocoder cannot run a command" "no" "$([ -e "$T/pwned" ] && echo yes || echo no)"; is "cocoder objects stay out of the repo" "$objs" "$(find "$T/r/.git/objects" -type f | wc -l)"
 rm -rf "$T/wt"; g worktree prune; g config --remove-section filter.x
 mkdir "$T/docs"; printf 'doc\n' > "$T/docs/d.md"
 printf '%s\n' '+++ not a header' >> "$T/docs/d.md"; has "docs counts files, not text" "FILES: 1" "$(bash "$BIN/make-patch.sh" docs "$T/docs" "$T/out/d0" d.md)"
@@ -174,6 +176,10 @@ o=$(MCP="files disabled" leg gemini g9 --model gemini-x); is "a disabled server 
 o=$(MCP=" " leg gemini g10 --model gemini-x); is "an empty list proves nothing" 2 $?
 mkdir "$L/real"; printf 'key %s\n' "$fake" > "$L/real/a.txt"; ln -s "$L/real" "$L/viaLink"; o=$(leg gemini g11 --model gemini-x --read "$L/viaLink"); is "a linked folder is scanned" 2 $?
 touch "$L/private/n.md"; echo x > "$L/private/n.md"; o=$(leg gemini g12 --model gemini-x --read "$L/private/n.md"); is "the private folder stays blocked" 2 $?
+ln -s "$L" "$L/docs/up"; o=$(leg gemini g14 --model gemini-x); is "a link to a folder above is refused" 2 $?; rm "$L/docs/up"
+mkdir -p "$T/home" "$T/dots/ssh"; ln -s "$T/dots/ssh" "$T/home/.ssh"; HOME="$T/home" python3 -I "$BIN/gemini-rules.py" "$T/h.json" "$L" "$L/docs"; has "a linked credential store is blocked at its target" "$T/dots/ssh)" "$(cat "$T/h.json")"
+mkdir "$L/private/deep"; printf 'key %s\n' "$fake" > "$L/private/deep/a"; ln -s "$L/private/deep" "$L/toPrivate"; o=$(leg gemini g15 --model gemini-x --read "$L/toPrivate"); has "a blocked folder is refused before it is scanned" "blocked folder" "$o"; hasnt "and never opened" "pattern-" "$o"
+nl=$(printf '.env\nx'); touch "$L/docs/$nl"; o=$(leg gemini g16 --model gemini-x); is "a secret name with a line break is refused" 2 $?; rm "$L/docs/$nl"
 mkdir "$L/docs/[id]"; touch "$L/docs/[id]/.env"; o=$(leg gemini g13 --model gemini-x); is "a secret the rules cannot name is refused" 2 $?; rm -r "$L/docs/[id]"
 printf 'key %s\n' "$fake" > "$L/leaky"; o=$(leg gemini g6 --model gemini-x --read "$L/leaky"); is "secret in a --read file refused" 2 $?
 mkdir "$L/odd(1)"; touch "$L/odd(1)/.env"; o=$(leg gemini g7 --model gemini-x --read "$L/odd(1)"); is "a path the rules cannot carry is refused" 2 $?

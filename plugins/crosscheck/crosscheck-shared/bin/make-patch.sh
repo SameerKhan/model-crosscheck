@@ -84,15 +84,10 @@ case "$mode" in
     # its data is. New objects go to a temporary store, not the user's repo.
     common=$(git --git-dir="$gd" rev-parse --git-common-dir) || die "bad git dir"
     common=$(cd "$gd" && cd "$common" && pwd -P) && mkdir "$obj" || die "bad git dir"
-    # A .gitattributes from the pass must not start one of the user's filters.
-    n=0
-    while IFS= read -r key; do
-      case "$key" in *.required) val=false ;; *) val="" ;; esac
-      export "GIT_CONFIG_KEY_$n=$key" "GIT_CONFIG_VALUE_$n=$val"; n=$((n + 1))
-    done < <(git --git-dir="$gd" config --name-only --get-regexp '^filter\..*\.(clean|smudge|process|required)$' | sort -u)
-    export GIT_CONFIG_COUNT="$n"
     export GIT_OBJECT_DIRECTORY="$obj" GIT_ALTERNATE_OBJECT_DIRECTORIES="$common/objects" GIT_INDEX_FILE="$idx"
-    g() { git --git-dir="$gd" --work-tree="$root" -c core.fsmonitor=false -c core.hooksPath=/dev/null "$@"; }
+    # Attributes come from the base commit: a .gitattributes from the pass must
+    # not pick one of the user's filters. (Needs git 2.41; older git stops here.)
+    g() { git --attr-source="$base" --git-dir="$gd" --work-tree="$root" -c core.fsmonitor=false -c core.hooksPath=/dev/null "$@"; }
     g read-tree "$base" && g add -A || die "git add failed"
     # shellcheck disable=SC2086
     g $D --cached --binary "$base" > "$tmp" || die "git diff failed" ;;

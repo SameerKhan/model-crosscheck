@@ -66,6 +66,17 @@ if [ "$review" -eq 0 ]; then
   [ -s "$prompt" ] || refuse "missing or empty prompt file $prompt"
   scan "$prompt"
 fi
+# Gemini's session-only rules, enforced by the CLI over the user's settings.
+# Before the scan below, so that a blocked folder is refused, never opened.
+rules="$run/out/$name.rules.json"
+if [ "$vendor" = gemini ]; then
+  full=()
+  for r in ${reads[@]+"${reads[@]}"}; do
+    r=$(python3 -I -c 'import os, sys; sys.stdout.write(os.path.realpath(sys.argv[1]))' "$r") && full+=("$r") || refuse "cannot resolve a --read path"
+  done
+  reads=(${full[@]+"${full[@]}"})
+  why=$(python3 -I "$here/gemini-rules.py" "$rules" "$run" "$dir" ${reads[@]+"${reads[@]}"} 2>&1) || refuse "cannot block private files: $why"
+fi
 for r in ${reads[@]+"${reads[@]}"}; do
   [ -e "$r" ] || refuse "no such --read path: $r"
   if [ -d "$r" ]; then
@@ -119,9 +130,6 @@ case "$vendor" in
     agy=$(command -v agy || true); [ -n "$agy" ] || agy="$HOME/.local/bin/agy"
     [ -x "$agy" ] || refuse "agy is not installed"
     [ -n "$limit" ] || limit=12
-    # Session-only rules, enforced by the CLI over the user's own settings.
-    rules="$run/out/$name.rules.json"
-    why=$(python3 -I "$here/gemini-rules.py" "$rules" "$run" "$dir" ${reads[@]+"${reads[@]}"} 2>&1) || refuse "cannot block private files: $why"
     # The rule that denies MCP tools is documented but we could not test it.
     if [ "$mcp_ok" -eq 0 ]; then
       servers=$(python3 -I -c 'import subprocess, sys; r = subprocess.run([sys.argv[1], "mcp", "list"], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60); print(r.stdout); sys.exit(r.returncode)' "$agy" 2>/dev/null) || refuse "agy mcp list failed"
